@@ -1,0 +1,96 @@
+# =====================
+# Java & Build
+# =====================
+target/
+build/
+*.class
+*.jar
+*.war
+*.ear
+!gradle/wrapper/gradle-wrapper.jar
+
+# =====================
+# Spring Boot
+# =====================
+application-local.properties
+application-local.yml
+application-*.properties
+application-*.yml
+!application.properties
+!application.yml
+
+# =====================
+# H2 Database
+# =====================
+*.db
+*.mv.db
+*.trace.db
+
+# =====================
+# Maven
+# =====================
+.mvn/wrapper/maven-wrapper.jar
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+
+# =====================
+# Gradle
+# =====================
+.gradle/
+gradle-app.setting
+!gradle-wrapper.jar
+
+# =====================
+# IDE — VS Code
+# =====================
+.vscode/
+!.vscode/extensions.json
+
+# =====================
+# IDE — IntelliJ IDEA
+# =====================
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# =====================
+# IDE — Eclipse
+# =====================
+.classpath
+.project
+.settings/
+bin/
+
+# =====================
+# AI Agents & Tools
+# =====================
+.copilot/
+.cursor/
+.claude/
+.aider
+.aider.tags.cache.v3/
+*.aider*
+
+# =====================
+# OS
+# =====================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+desktop.ini
+
+# =====================
+# Logs
+# =====================
+*.log
+logs/
+spring.log
