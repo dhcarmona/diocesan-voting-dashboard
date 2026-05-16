@@ -25,3 +25,12 @@ export async function getVotingItemResult(gatheringId: number, itemId: number) {
   const res = await client.get<VotingItemResult>(`/gatherings/${gatheringId}/items/${itemId}/results`);
   return res.data;
 }
+
+export async function updateVotingItem(gatheringId: number, itemId: number, data: CreateVotingItemRequest) {
+  const res = await client.put<VotingItem>(`/gatherings/${gatheringId}/items/${itemId}`, data);
+  return res.data;
+}
+
+export async function deleteVotingItem(gatheringId: number, itemId: number) {
+  await client.delete(`/gatherings/${gatheringId}/items/${itemId}`);
+}

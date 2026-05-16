@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 250" width="100%" height="100%">
+  <!-- Top Face of the Box (White with Blue outline) -->
+  <path d="M 100 45 L 160 75 L 100 105 L 40 75 Z" fill="#FFFFFF" stroke="#204066" stroke-width="6" stroke-linejoin="round" />
+
+  <!-- Red Ballot (Drops down to precisely slide behind the slot lip) -->
+  <path d="M 76 20 L 124 20 L 124 73 L 76 73 Z" fill="#A81622" />
+  
+  <!-- White Checkmark on the Ballot -->
+  <path d="M 86 50 L 96 60 L 114 38" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Slot Lip (Creates the 3D insertion illusion over the ballot) -->
+  <line x1="70" y1="75" x2="130" y2="75" stroke="#1F3E63" stroke-width="8" stroke-linecap="round" />
+
+  <!-- Bottom Block of the Box (Solid Blue) -->
+  <path d="M 40 75 L 100 105 L 160 75 L 160 145 L 100 175 L 40 145 Z" fill="#1F3E63" stroke="#204066" stroke-width="6" stroke-linejoin="round" />
+
+  <!-- Simplified White Cross centered on the front edge -->
+  <rect x="94" y="108" width="12" height="68" fill="#FFFFFF" rx="1" />
+  <rect x="75" y="126" width="50" height="12" fill="#FFFFFF" rx="1" />
+
+  <!-- Typography -->
+  <text x="100" y="205" font-family="'Montserrat', 'Arial', sans-serif" font-weight="900" font-size="26" fill="#23396D" text-anchor="middle" letter-spacing="1">EPISCOVOTO</text>
+  <text x="100" y="215" font-family="'Montserrat', 'Arial', sans-serif" font-weight="700" font-size="9" fill="#23396D" text-anchor="middle" letter-spacing="0.5">SISTEMA DE VOTACIÓN EPISCOPAL</text>
+</svg>

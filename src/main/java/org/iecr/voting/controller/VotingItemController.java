@@ -84,4 +84,19 @@ public class VotingItemController {
         votingService.declareTieWinner(itemId, request.optionId());
         return ResponseEntity.noContent().build();
     }
+
+    @PutMapping("/{itemId}")
+    public VotingItemResponse updateVotingItem(@PathVariable Long gatheringId, @PathVariable Long itemId,
+                                                @Valid @RequestBody CreateVotingItemRequest request) {
+        VotingItem item = votingService.updateVotingItem(itemId, request.type(), request.title(),
+                request.bodyText(), request.approvalThresholdPct(), request.approvalDenominator(), request.options());
+        List<VotingOption> options = votingService.getOptionsForItem(itemId);
+        return VotingItemResponse.from(item, options);
+    }
+
+    @DeleteMapping("/{itemId}")
+    public ResponseEntity<Void> deleteVotingItem(@PathVariable Long gatheringId, @PathVariable Long itemId) {
+        votingService.deleteVotingItem(itemId);
+        return ResponseEntity.noContent().build();
+    }
 }

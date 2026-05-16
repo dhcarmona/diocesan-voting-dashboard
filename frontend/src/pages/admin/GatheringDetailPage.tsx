@@ -52,8 +52,8 @@ export function GatheringDetailPage() {
           <TabsTrigger value="checkin" disabled={gathering.status === 'SETUP'}>
             Check-in
           </TabsTrigger>
-          <TabsTrigger value="session" disabled={gathering.status === 'SETUP'}>
-            Sesión
+          <TabsTrigger value="session">
+            Agenda
           </TabsTrigger>
         </TabsList>
         <TabsContent value="setup">

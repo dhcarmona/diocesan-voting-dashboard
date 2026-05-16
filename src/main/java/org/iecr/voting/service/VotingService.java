@@ -1,5 +1,6 @@
 package org.iecr.voting.service;
 
+import org.iecr.voting.dto.AddOptionRequest;
 import org.iecr.voting.dto.OptionCount;
 import org.iecr.voting.dto.VotingResult;
 import org.iecr.voting.entity.*;
@@ -322,5 +323,47 @@ public class VotingService {
         VotingItem item = votingItemRepository.findById(itemId)
                 .orElseThrow(() -> new VotingItemNotFoundException(itemId));
         return votingOptionRepository.findByVotingItemOrderBySequenceAsc(item);
+    }
+
+    public VotingItem updateVotingItem(Long itemId, VotingItemType type, String title, String bodyText,
+                                        Integer approvalThresholdPct, ApprovalDenominator approvalDenominator,
+                                        List<AddOptionRequest> options) {
+        VotingItem item = votingItemRepository.findById(itemId)
+                .orElseThrow(() -> new VotingItemNotFoundException(itemId));
+        if (item.getStatus() != VotingItemStatus.PENDING) {
+            throw new InvalidGatheringStateException("Only PENDING items can be edited");
+        }
+        item.setType(type);
+        item.setTitle(title);
+        item.setBodyText(bodyText);
+        if (type == VotingItemType.POSITION) {
+            item.setApprovalThresholdPct(null);
+            item.setApprovalDenominator(null);
+        } else {
+            item.setApprovalThresholdPct(approvalThresholdPct);
+            item.setApprovalDenominator(approvalDenominator);
+        }
+        List<VotingOption> existingOptions = votingOptionRepository.findByVotingItemOrderBySequenceAsc(item);
+        votingOptionRepository.deleteAll(existingOptions);
+        int seq = 1;
+        for (AddOptionRequest opt : options) {
+            VotingOption option = new VotingOption();
+            option.setVotingItem(item);
+            option.setLabel(opt.label());
+            option.setSequence(seq++);
+            option.setAffirmative(opt.isAffirmative());
+            votingOptionRepository.save(option);
+        }
+        return votingItemRepository.save(item);
+    }
+
+    public void deleteVotingItem(Long itemId) {
+        VotingItem item = votingItemRepository.findById(itemId)
+                .orElseThrow(() -> new VotingItemNotFoundException(itemId));
+        if (item.getStatus() != VotingItemStatus.PENDING) {
+            throw new InvalidGatheringStateException("Only PENDING items can be deleted");
+        }
+        votingOptionRepository.deleteAll(votingOptionRepository.findByVotingItemOrderBySequenceAsc(item));
+        votingItemRepository.delete(item);
     }
 }

@@ -5,7 +5,7 @@ import type { VoterSummaryResponse, VotingItem } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from '@/components/ui/use-toast';
-import { Vote, CheckCircle, Clock } from 'lucide-react';
+import { CheckCircle, Clock } from 'lucide-react';
 import axios from 'axios';
 
 type VoterState = 'LOADING' | 'WAITING' | 'VOTING' | 'VOTED' | 'ERROR';
@@ -107,7 +107,7 @@ export function VoterPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-muted">
         <div className="text-center">
-          <Vote className="h-12 w-12 text-primary mx-auto mb-4 animate-pulse" />
+          <img src="/logo.svg" alt="Episcovoto" className="h-12 w-auto mx-auto mb-4 animate-pulse" />
           <p className="text-muted-foreground">Verificando acceso...</p>
         </div>
       </div>
@@ -131,7 +131,7 @@ export function VoterPage() {
     <div className="min-h-screen flex items-center justify-center bg-muted p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <Vote className="h-8 w-8 text-primary mx-auto mb-1" />
+          <img src="/logo.svg" alt="Episcovoto" className="h-8 w-auto mx-auto mb-1" />
           {voter && <CardTitle className="text-base">Bienvenido, {voter.fullName}</CardTitle>}
         </CardHeader>
         <CardContent>

@@ -36,7 +36,7 @@ public class AdminSessionAuthFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String token = request.getHeader("X-Admin-Token");
-        log.debug("[AdminAuthFilter] {} {} | token present={} valid={}",
+        log.trace("[AdminAuthFilter] {} {} | token present={} valid={}",
                 request.getMethod(), request.getRequestURI(),
                 token != null,
                 token != null && VALID_TOKENS.contains(token));
@@ -46,7 +46,7 @@ public class AdminSessionAuthFilter extends OncePerRequestFilter {
             UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
                     "admin", null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
             SecurityContextHolder.getContext().setAuthentication(auth);
-            log.debug("[AdminAuthFilter] Authentication set successfully");
+            log.trace("[AdminAuthFilter] Authentication set successfully");
         }
         chain.doFilter(request, response);
     }

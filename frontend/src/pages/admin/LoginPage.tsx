@@ -5,8 +5,7 @@ import { login as apiLogin } from '@/api/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Vote } from 'lucide-react';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 
 export function LoginPage() {
   const [password, setPassword] = useState('');
@@ -33,12 +32,10 @@ export function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted">
       <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-          <div className="flex justify-center mb-2">
-            <Vote className="h-8 w-8 text-primary" />
+        <CardHeader className="text-center pb-2">
+          <div className="flex flex-col items-center mb-4">
+            <img src="/logo-text.svg" alt="Episcovoto" className="w-full h-auto" />
           </div>
-          <CardTitle className="text-2xl">Quorulet</CardTitle>
-          <p className="text-sm text-muted-foreground">Sistema de Votación</p>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">

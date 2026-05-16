@@ -35,6 +35,8 @@ export interface VotingItem {
   title: string;
   bodyText?: string;
   status: 'PENDING' | 'OPEN' | 'CLOSED';
+  approvalThresholdPct?: number;
+  approvalDenominator?: 'VOTES_CAST' | 'MEMBERS_PRESENT';
   options: VotingOption[];
 }
 

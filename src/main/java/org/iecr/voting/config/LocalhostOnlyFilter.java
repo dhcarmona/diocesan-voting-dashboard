@@ -30,7 +30,7 @@ public class LocalhostOnlyFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         if (path.startsWith("/api/gatherings") && !isProjectorEndpoint(request)) {
             String remoteAddr = request.getRemoteAddr();
-            log.debug("[LocalhostFilter] {} {} | remoteAddr={}", request.getMethod(), path, remoteAddr);
+            log.trace("[LocalhostFilter] {} {} | remoteAddr={}", request.getMethod(), path, remoteAddr);
             if (!isLoopback(remoteAddr)) {
                 log.warn("[LocalhostFilter] BLOCKED {} from {}", path, remoteAddr);
                 response.sendError(HttpServletResponse.SC_FORBIDDEN, "Access restricted to localhost");

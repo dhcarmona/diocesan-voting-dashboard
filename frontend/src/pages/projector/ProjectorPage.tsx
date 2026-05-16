@@ -5,7 +5,6 @@ import { getProjectorState } from '@/api/gatherings';
 import { useGatheringEvents } from '@/hooks/useGatheringEvents';
 import type { ProjectorState, VotingItemResult } from '@/types';
 import { Progress } from '@/components/ui/progress';
-import { Vote } from 'lucide-react';
 
 export function ProjectorPage() {
   const { id } = useParams<{ id: string }>();
@@ -44,7 +43,7 @@ export function ProjectorPage() {
   if (!projector) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-black text-white">
-        <Vote className="h-12 w-12 animate-pulse" />
+        <img src="/logo.svg" alt="Episcovoto" className="h-12 w-auto mx-auto mb-4 animate-pulse" />
       </div>
     );
   }
@@ -63,7 +62,7 @@ export function ProjectorPage() {
           <p className="text-gray-400 text-lg">{gathering.date}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Vote className="h-8 w-8 text-blue-400" />
+          <img src="/logo.svg" alt="Episcovoto" className="h-10 w-auto" />
           <span className="text-2xl font-semibold text-blue-400">Episcovoto</span>
         </div>
       </div>

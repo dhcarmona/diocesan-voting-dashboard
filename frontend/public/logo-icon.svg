@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 225">
+  <!-- Red ballot card (drawn first; partially hidden by box faces above) -->
+  <rect x="74" y="0" width="52" height="116" rx="2" fill="#C31E2E"/>
+
+  <!-- Box left/front face -->
+  <polygon points="28,88 100,116 100,212 28,186" fill="#1D3A6E"/>
+
+  <!-- White cross on left face (perspective-correct parallelograms) -->
+  <!-- Vertical bar -->
+  <polygon points="58,119 71,124 71,188 58,183" fill="white"/>
+  <!-- Horizontal bar -->
+  <polygon points="33,131 95,155 95,173 33,149" fill="white"/>
+
+  <!-- Box right face (slightly darker for depth) -->
+  <polygon points="100,116 172,88 172,186 100,212" fill="#142C56"/>
+
+  <!-- Box top face/lid (drawn over the box faces and card bottom) -->
+  <polygon points="100,60 172,88 100,116 28,88" fill="#243F78"/>
+
+  <!-- White slot on top face where ballot is inserted -->
+  <polygon points="76,103 124,103 118,110 82,110" fill="white"/>
+
+  <!-- White checkmark on visible portion of card (above the lid) -->
+  <polyline points="83,38 95,52 118,22"
+    stroke="white" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>
