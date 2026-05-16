@@ -1,0 +1,93 @@
+package org.iecr.voting.service;
+
+import org.iecr.voting.entity.GatheringVoter;
+import org.iecr.voting.exception.VoterAlreadyCheckedInException;
+import org.iecr.voting.exception.VoterNotFoundException;
+import org.iecr.voting.repository.GatheringVoterRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDateTime;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class VoterServiceTest {
+
+    @Mock
+    private GatheringVoterRepository gatheringVoterRepository;
+
+    @InjectMocks
+    private VoterService voterService;
+
+    private GatheringVoter voterWithCheckedIn(LocalDateTime checkedInAt) {
+        GatheringVoter v = new GatheringVoter();
+        v.setToken("test-token");
+        v.setBackupCode("TEST01");
+        v.setFullName("Test Voter");
+        v.setCheckedInAt(checkedInAt);
+        return v;
+    }
+
+    @Test
+    void checkIn_setsCheckedInAt() {
+        GatheringVoter voter = voterWithCheckedIn(null);
+        when(gatheringVoterRepository.findByToken("test-token")).thenReturn(Optional.of(voter));
+        when(gatheringVoterRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        GatheringVoter result = voterService.checkIn("test-token");
+
+        assertThat(result.getCheckedInAt()).isNotNull();
+        verify(gatheringVoterRepository).save(voter);
+    }
+
+    @Test
+    void checkIn_throwsWhenAlreadyCheckedIn() {
+        GatheringVoter voter = voterWithCheckedIn(LocalDateTime.now());
+        when(gatheringVoterRepository.findByToken("test-token")).thenReturn(Optional.of(voter));
+
+        assertThatThrownBy(() -> voterService.checkIn("test-token"))
+                .isInstanceOf(VoterAlreadyCheckedInException.class);
+    }
+
+    @Test
+    void checkInByBackupCode_uppercasesInput() {
+        GatheringVoter voter = voterWithCheckedIn(null);
+        when(gatheringVoterRepository.findByBackupCode("ABCDEF")).thenReturn(Optional.of(voter));
+        when(gatheringVoterRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        voterService.checkInByBackupCode("abcdef");
+
+        verify(gatheringVoterRepository).findByBackupCode(eq("ABCDEF"));
+    }
+
+    @Test
+    void markDeparted_setsDepartedAt() {
+        GatheringVoter voter = voterWithCheckedIn(LocalDateTime.now()); // checked in, not departed
+        when(gatheringVoterRepository.findById(1L)).thenReturn(Optional.of(voter));
+        when(gatheringVoterRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        GatheringVoter result = voterService.markDeparted(1L);
+
+        assertThat(result.getDepartedAt()).isNotNull();
+    }
+
+    @Test
+    void markDeparted_throwsWhenNotPresent() {
+        GatheringVoter voter = voterWithCheckedIn(null); // not checked in → not present
+        when(gatheringVoterRepository.findById(1L)).thenReturn(Optional.of(voter));
+
+        assertThatThrownBy(() -> voterService.markDeparted(1L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("not currently present");
+    }
+}

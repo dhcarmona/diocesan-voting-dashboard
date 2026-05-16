@@ -1,0 +1,7 @@
+package org.iecr.voting.dto;
+
+public record ProjectorStateResponse(
+        GatheringResponse gathering,
+        QuorumStatus quorumStatus,
+        VotingItemResponse currentOpenItem
+) {}
