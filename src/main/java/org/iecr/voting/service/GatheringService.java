@@ -27,15 +27,18 @@ public class GatheringService {
     private final GatheringVoterRepository gatheringVoterRepository;
     private final VotingItemRepository votingItemRepository;
     private final TokenService tokenService;
+    private final VotingEventPublisher eventPublisher;
 
     public GatheringService(GatheringRepository gatheringRepository,
                             GatheringVoterRepository gatheringVoterRepository,
                             VotingItemRepository votingItemRepository,
-                            TokenService tokenService) {
+                            TokenService tokenService,
+                            VotingEventPublisher eventPublisher) {
         this.gatheringRepository = gatheringRepository;
         this.gatheringVoterRepository = gatheringVoterRepository;
         this.votingItemRepository = votingItemRepository;
         this.tokenService = tokenService;
+        this.eventPublisher = eventPublisher;
     }
 
     public Gathering createGathering(String name, LocalDate date, String location, int attendanceQuorumPct) {
@@ -126,6 +129,7 @@ public class GatheringService {
         }
         gathering.setStatus(GatheringStatus.IN_SESSION);
         gatheringRepository.save(gathering);
+        eventPublisher.publishSessionOpened(gatheringId);
     }
 
     public void closeGathering(Long gatheringId) {
@@ -140,6 +144,7 @@ public class GatheringService {
         }
         gathering.setStatus(GatheringStatus.CLOSED);
         gatheringRepository.save(gathering);
+        eventPublisher.publishSessionClosed(gatheringId);
     }
 
     // --- private helpers ---

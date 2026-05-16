@@ -12,10 +12,12 @@ import org.iecr.voting.exception.VoterNotFoundException;
 import org.iecr.voting.exception.VotingNotOpenException;
 import org.iecr.voting.service.VoterService;
 import org.iecr.voting.service.VotingService;
+import org.iecr.voting.config.SecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -30,6 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(VoteController.class)
+@Import(SecurityConfig.class)
 class VoteControllerTest {
 
     @Autowired

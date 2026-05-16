@@ -3,7 +3,10 @@ package org.iecr.voting.service;
 import org.iecr.voting.entity.GatheringVoter;
 import org.iecr.voting.exception.VoterAlreadyCheckedInException;
 import org.iecr.voting.exception.VoterNotFoundException;
+import org.iecr.voting.exception.InvalidGatheringStateException;
+import org.iecr.voting.repository.GatheringRepository;
 import org.iecr.voting.repository.GatheringVoterRepository;
+import org.iecr.voting.service.VotingEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -25,6 +28,12 @@ class VoterServiceTest {
 
     @Mock
     private GatheringVoterRepository gatheringVoterRepository;
+
+    @Mock
+    private GatheringRepository gatheringRepository;
+
+    @Mock
+    private VotingEventPublisher votingEventPublisher;
 
     @InjectMocks
     private VoterService voterService;
@@ -89,5 +98,43 @@ class VoterServiceTest {
         assertThatThrownBy(() -> voterService.markDeparted(1L))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("not currently present");
+    }
+
+    @Test
+    void markReturned_clearsDepartedAt() {
+        GatheringVoter voter = voterWithCheckedIn(LocalDateTime.now());
+        voter.setDepartedAt(LocalDateTime.now());
+        when(gatheringVoterRepository.findById(1L)).thenReturn(Optional.of(voter));
+        when(gatheringVoterRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        GatheringVoter result = voterService.markReturned(1L);
+
+        assertThat(result.getDepartedAt()).isNull();
+    }
+
+    @Test
+    void markReturned_throwsWhenVoterNotFound() {
+        when(gatheringVoterRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> voterService.markReturned(99L))
+                .isInstanceOf(VoterNotFoundException.class);
+    }
+
+    @Test
+    void getVoterByToken_returnsVoter() {
+        GatheringVoter voter = voterWithCheckedIn(null);
+        when(gatheringVoterRepository.findByToken("test-token")).thenReturn(Optional.of(voter));
+
+        GatheringVoter result = voterService.getVoterByToken("test-token");
+
+        assertThat(result).isEqualTo(voter);
+    }
+
+    @Test
+    void getVoterByToken_throwsWhenNotFound() {
+        when(gatheringVoterRepository.findByToken("bad-token")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> voterService.getVoterByToken("bad-token"))
+                .isInstanceOf(VoterNotFoundException.class);
     }
 }

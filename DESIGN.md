@@ -54,8 +54,8 @@ A standalone, offline-capable digital voting application to replace the manual v
 ### Tech Stack
 - **Backend:** Java, Spring Boot (fat JAR — single executable)
 - **Database:** H2 embedded (file-persisted, no installation required)
-- **Frontend:** Server-rendered with a lightweight JS layer for real-time updates
-- **Real-time:** WebSockets or Server-Sent Events (SSE) for live projector updates and voter screen updates
+- **Frontend:** React (served as static assets from the Spring Boot JAR)
+- **Real-time:** STOMP over WebSocket for live updates to admin, voter, and projector views
 - **Packaging:** Executable JAR with a launcher script; admin double-clicks to start
 
 ### Internet Dependency
@@ -216,16 +216,22 @@ Vote                        ← WHAT was chosen
 
 ## 9. User Interfaces
 
-### 9.1 Admin Interface (laptop browser)
+### 9.1 Admin Interface (desktop browser, localhost only)
+
+Accessible only from `localhost` — enforced at the network level by Spring Security. Requires a password to log in (configured in `application.properties`).
 
 | Screen | Purpose |
 |---|---|
+| Login | Single-password login; session cookie issued on success |
 | Gathering list | View past and upcoming gatherings |
 | Create gathering | Name, date, quorum threshold, voter list import |
-| QR card generation | Generate and print voter cards |
-| Session control | Open/close voting items, monitor participation |
+| QR card generation | Generate and print voter cards (PDF) |
+| Check-in monitor | Live voter list with check-in status; quorum progress bar |
+| Session control | Open/close voting items, monitor live participation |
 | Results view | Per-item results with participation breakdown |
 | Report export | Download post-gathering summary |
+
+**Real-time behavior:** All admin screens subscribe to WebSocket events. Check-in counts, quorum status, vote tallies (when enabled), and item status all update instantly without page refresh.
 
 ### 9.2 Voter Interface (phone browser)
 
@@ -294,24 +300,55 @@ Both integrations are optional. The voting app functions entirely without them.
 
 ---
 
-## 13. Development Roadmap
+## 14. Security Model
+
+### Admin Authentication
+
+- A single admin password is configured in `application.properties` (`admin.password`), overridable via environment variable at launch
+- Admin logs in at `/admin/login` → receives an HTTP session cookie
+- All admin API endpoints (`/api/admin/**`) require both:
+  1. A valid session cookie
+  2. The request originating from `127.0.0.1` or `::1` (localhost)
+- The localhost check is enforced by Spring Security — even a valid session cookie is rejected if the request did not come from the local machine
+
+### Route Access Matrix
+
+| Route prefix | Accessible from | Auth required |
+|---|---|---|
+| `/api/admin/**` | localhost only | ✅ Session cookie |
+| `/api/vote/**` | Entire local network | ❌ (voter token in URL) |
+| `/projector/**` | Entire local network | ❌ (read-only) |
+| `/h2-console` | localhost only | ✅ (Spring Boot default) |
+
+### Real-time (WebSocket)
+
+- STOMP over WebSocket (`/ws` endpoint)
+- Admin and projector views subscribe to gathering-scoped topics (e.g., `/topic/gathering/{id}`)
+- Server pushes events on: voter check-in, item opened/closed, vote received (count only — no identity)
+- WebSocket connections from voter phones are **not** used — voters use plain HTTP for voting
+
+---
+
+## 15. Development Roadmap
 
 ### Phase 1 — Core Voting (MVP)
-- Gathering creation and voter list import
-- QR token generation
-- Voter check-in via QR/token
-- Resolution voting (open, vote, close, display results)
-- Position voting with anonymity
-- Projector display view
-- Quorum tracking
+- [x] Data model (entities + repositories)
+- [x] Service layer with full business logic
+- [x] REST API controllers
+- [x] 97 tests passing
+- [ ] Spring Security: admin password + localhost restriction
+- [ ] WebSocket: STOMP event broadcasting
+- [ ] QR token PDF generation
+- [ ] React frontend: admin UI (desktop)
+- [ ] React frontend: voter UI (mobile)
+- [ ] React frontend: projector display (fullscreen)
 
 ### Phase 2 — Reporting & Polish
-- Post-gathering participation report (PDF/CSV export)
-- Admin results history
-- Session recovery after crash
-- Improved projector display theming
+- [ ] Post-gathering participation report (PDF/CSV export)
+- [ ] Admin results history
+- [ ] Improved projector display theming
 
 ### Phase 3 — Dashboard Integration (Optional)
-- Voter list import from Dashboard API
-- Results export to Dashboard API
-- Shared voter registry (if needed)
+- [ ] Voter list import from Dashboard API
+- [ ] Results export to Dashboard API
+- [ ] Shared voter registry (if needed)

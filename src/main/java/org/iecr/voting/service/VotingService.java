@@ -28,19 +28,22 @@ public class VotingService {
     private final VoteRepository voteRepository;
     private final GatheringVoterRepository gatheringVoterRepository;
     private final GatheringRepository gatheringRepository;
+    private final VotingEventPublisher eventPublisher;
 
     public VotingService(VotingItemRepository votingItemRepository,
                          VotingOptionRepository votingOptionRepository,
                          VoterParticipationRepository voterParticipationRepository,
                          VoteRepository voteRepository,
                          GatheringVoterRepository gatheringVoterRepository,
-                         GatheringRepository gatheringRepository) {
+                         GatheringRepository gatheringRepository,
+                         VotingEventPublisher eventPublisher) {
         this.votingItemRepository = votingItemRepository;
         this.votingOptionRepository = votingOptionRepository;
         this.voterParticipationRepository = voterParticipationRepository;
         this.voteRepository = voteRepository;
         this.gatheringVoterRepository = gatheringVoterRepository;
         this.gatheringRepository = gatheringRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     public VotingItem addVotingItem(Long gatheringId, VotingItemType type, String title, String bodyText,
@@ -118,7 +121,13 @@ public class VotingService {
 
         item.setStatus(VotingItemStatus.OPEN);
         item.setOpenedAt(LocalDateTime.now());
-        return votingItemRepository.save(item);
+        VotingItem saved = votingItemRepository.save(item);
+        try {
+            eventPublisher.publishItemOpened(saved.getGathering().getId(), saved);
+        } catch (Exception e) {
+            // ignore
+        }
+        return saved;
     }
 
     public VotingItem closeVotingItem(Long itemId) {
@@ -129,7 +138,14 @@ public class VotingService {
         }
         item.setStatus(VotingItemStatus.CLOSED);
         item.setClosedAt(LocalDateTime.now());
-        return votingItemRepository.save(item);
+        VotingItem saved = votingItemRepository.save(item);
+        try {
+            VotingResult result = getResults(itemId);
+            eventPublisher.publishItemClosed(saved.getGathering().getId(), result);
+        } catch (Exception e) {
+            // ignore
+        }
+        return saved;
     }
 
     public void submitVote(String token, Long optionId) {
@@ -170,6 +186,16 @@ public class VotingService {
             voterParticipationRepository.flush();
         } catch (DataIntegrityViolationException e) {
             throw new AlreadyVotedException(voter.getId(), item.getId());
+        }
+
+        try {
+            long totalVotes = voteRepository.countByVotingItem(item);
+            long present = gatheringVoterRepository
+                    .countByGatheringAndCheckedInAtIsNotNullAndDepartedAtIsNull(item.getGathering());
+            eventPublisher.publishVoteReceived(item.getGathering().getId(), item.getId(),
+                    (int) totalVotes, (int) present);
+        } catch (Exception e) {
+            // ignore
         }
     }
 

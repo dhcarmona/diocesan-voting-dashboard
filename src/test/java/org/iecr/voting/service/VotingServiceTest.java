@@ -8,8 +8,10 @@ import org.iecr.voting.enums.VotingItemStatus;
 import org.iecr.voting.enums.VotingItemType;
 import org.iecr.voting.exception.AlreadyVotedException;
 import org.iecr.voting.exception.InvalidGatheringStateException;
+import org.iecr.voting.exception.QuorumNotMetException;
 import org.iecr.voting.exception.VotingNotOpenException;
 import org.iecr.voting.repository.*;
+import org.iecr.voting.service.VotingEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -39,6 +41,9 @@ class VotingServiceTest {
     private GatheringVoterRepository gatheringVoterRepository;
     @Mock
     private GatheringRepository gatheringRepository;
+
+    @Mock
+    private VotingEventPublisher votingEventPublisher;
 
     @InjectMocks
     private VotingService votingService;
@@ -256,5 +261,158 @@ class VotingServiceTest {
 
         assertThat(result.hasTie()).isFalse();
         assertThat(result.winnerOptionId()).isEqualTo(1L);
+    }
+
+    // ---- addVotingItem tests ----
+
+    @Test
+    void addVotingItem_savesPendingItem() {
+        Gathering g = gathering(1L, GatheringStatus.IN_SESSION);
+        when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g));
+        when(votingItemRepository.findByGatheringOrderBySequenceAsc(g)).thenReturn(List.of());
+        when(votingItemRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        VotingItem result = votingService.addVotingItem(1L, VotingItemType.POSITION, "Test Title",
+                null, null, null, false);
+
+        assertThat(result.getStatus()).isEqualTo(VotingItemStatus.PENDING);
+        assertThat(result.getSequence()).isEqualTo(1);
+    }
+
+    @Test
+    void addVotingItem_throwsForResolutionWithoutThreshold() {
+        Gathering g = gathering(1L, GatheringStatus.IN_SESSION);
+        when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g));
+
+        assertThatThrownBy(() -> votingService.addVotingItem(1L, VotingItemType.RESOLUTION, "Test",
+                null, null, null, false))
+                .isInstanceOf(InvalidGatheringStateException.class);
+    }
+
+    // ---- addOption tests ----
+
+    @Test
+    void addOption_savesOptionWithCorrectSequence() {
+        Gathering g = gathering(1L, GatheringStatus.IN_SESSION);
+        VotingItem votingItem = item(10L, VotingItemStatus.PENDING, VotingItemType.POSITION, g);
+
+        VotingOption opt1 = option(1L, votingItem, false);
+        opt1.setSequence(1);
+        VotingOption opt2 = option(2L, votingItem, false);
+        opt2.setSequence(2);
+
+        when(votingItemRepository.findById(10L)).thenReturn(Optional.of(votingItem));
+        when(votingOptionRepository.findByVotingItemOrderBySequenceAsc(votingItem))
+                .thenReturn(List.of(opt1, opt2));
+        when(votingOptionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        VotingOption result = votingService.addOption(10L, "Third Option", false);
+
+        assertThat(result.getSequence()).isEqualTo(3);
+    }
+
+    // ---- openVotingItem tests ----
+
+    @Test
+    void openVotingItem_throwsWhenAnotherItemIsOpen() {
+        Gathering g = gathering(1L, GatheringStatus.IN_SESSION);
+        VotingItem votingItem = item(10L, VotingItemStatus.PENDING, VotingItemType.POSITION, g);
+
+        when(votingItemRepository.findById(10L)).thenReturn(Optional.of(votingItem));
+        when(votingItemRepository.existsByGatheringAndStatus(g, VotingItemStatus.OPEN)).thenReturn(true);
+
+        assertThatThrownBy(() -> votingService.openVotingItem(10L))
+                .isInstanceOf(InvalidGatheringStateException.class);
+    }
+
+    @Test
+    void openVotingItem_throwsWhenQuorumNotMet() {
+        Gathering g = gathering(1L, GatheringStatus.IN_SESSION);
+        g.setAttendanceQuorumPct(50);
+        VotingItem votingItem = item(10L, VotingItemStatus.PENDING, VotingItemType.POSITION, g);
+
+        when(votingItemRepository.findById(10L)).thenReturn(Optional.of(votingItem));
+        when(votingItemRepository.existsByGatheringAndStatus(g, VotingItemStatus.OPEN)).thenReturn(false);
+        when(gatheringVoterRepository.countByGathering(g)).thenReturn(10L);
+        when(gatheringVoterRepository.countByGatheringAndCheckedInAtIsNotNullAndDepartedAtIsNull(g))
+                .thenReturn(4L); // 4 < ceil(10 * 50 / 100.0) = 5
+
+        assertThatThrownBy(() -> votingService.openVotingItem(10L))
+                .isInstanceOf(QuorumNotMetException.class);
+    }
+
+    // ---- closeVotingItem tests ----
+
+    @Test
+    void closeVotingItem_throwsWhenItemNotOpen() {
+        Gathering g = gathering(1L, GatheringStatus.IN_SESSION);
+        VotingItem votingItem = item(10L, VotingItemStatus.PENDING, VotingItemType.POSITION, g);
+
+        when(votingItemRepository.findById(10L)).thenReturn(Optional.of(votingItem));
+
+        assertThatThrownBy(() -> votingService.closeVotingItem(10L))
+                .isInstanceOf(VotingNotOpenException.class);
+    }
+
+    // ---- declareTieWinner tests ----
+
+    @Test
+    void declareTieWinner_setsWinner() {
+        Gathering g = gathering(1L, GatheringStatus.IN_SESSION);
+        VotingItem votingItem = item(10L, VotingItemStatus.CLOSED, VotingItemType.POSITION, g);
+        VotingOption opt = option(100L, votingItem, false);
+
+        when(votingItemRepository.findById(10L)).thenReturn(Optional.of(votingItem));
+        when(votingOptionRepository.findById(100L)).thenReturn(Optional.of(opt));
+        when(votingItemRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        votingService.declareTieWinner(10L, 100L);
+
+        assertThat(votingItem.getDeclaredWinner()).isEqualTo(opt);
+        verify(votingItemRepository).save(votingItem);
+    }
+
+    @Test
+    void declareTieWinner_throwsWhenOptionBelongsToWrongItem() {
+        Gathering g = gathering(1L, GatheringStatus.IN_SESSION);
+        VotingItem item10 = item(10L, VotingItemStatus.CLOSED, VotingItemType.POSITION, g);
+        VotingItem item20 = item(20L, VotingItemStatus.CLOSED, VotingItemType.POSITION, g);
+        VotingOption opt = option(100L, item20, false); // belongs to item20, not item10
+
+        when(votingItemRepository.findById(10L)).thenReturn(Optional.of(item10));
+        when(votingOptionRepository.findById(100L)).thenReturn(Optional.of(opt));
+
+        assertThatThrownBy(() -> votingService.declareTieWinner(10L, 100L))
+                .isInstanceOf(InvalidGatheringStateException.class);
+    }
+
+    // ---- getCurrentOpenItem / getOptionsForItem tests ----
+
+    @Test
+    void getCurrentOpenItem_returnsEmpty() {
+        Gathering g = gathering(1L, GatheringStatus.IN_SESSION);
+        when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g));
+        when(votingItemRepository.findByGatheringAndStatus(g, VotingItemStatus.OPEN))
+                .thenReturn(Optional.empty());
+
+        Optional<VotingItem> result = votingService.getCurrentOpenItem(1L);
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void getOptionsForItem_returnsList() {
+        Gathering g = gathering(1L, GatheringStatus.IN_SESSION);
+        VotingItem votingItem = item(10L, VotingItemStatus.OPEN, VotingItemType.RESOLUTION, g);
+        VotingOption opt1 = option(1L, votingItem, true);
+        VotingOption opt2 = option(2L, votingItem, false);
+
+        when(votingItemRepository.findById(10L)).thenReturn(Optional.of(votingItem));
+        when(votingOptionRepository.findByVotingItemOrderBySequenceAsc(votingItem))
+                .thenReturn(List.of(opt1, opt2));
+
+        List<VotingOption> result = votingService.getOptionsForItem(10L);
+
+        assertThat(result).hasSize(2);
     }
 }

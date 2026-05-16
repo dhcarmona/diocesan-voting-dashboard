@@ -1,7 +1,9 @@
 package org.iecr.voting.service;
 
 import org.iecr.voting.dto.QuorumStatus;
+import org.iecr.voting.dto.VoterImportDto;
 import org.iecr.voting.entity.Gathering;
+import org.iecr.voting.entity.GatheringVoter;
 import org.iecr.voting.enums.GatheringStatus;
 import org.iecr.voting.enums.VotingItemStatus;
 import org.iecr.voting.exception.GatheringNotFoundException;
@@ -10,6 +12,7 @@ import org.iecr.voting.exception.QuorumNotMetException;
 import org.iecr.voting.repository.GatheringRepository;
 import org.iecr.voting.repository.GatheringVoterRepository;
 import org.iecr.voting.repository.VotingItemRepository;
+import org.iecr.voting.service.VotingEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -17,6 +20,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -38,6 +42,9 @@ class GatheringServiceTest {
 
     @Mock
     private TokenService tokenService;
+
+    @Mock
+    private VotingEventPublisher votingEventPublisher;
 
     @InjectMocks
     private GatheringService gatheringService;
@@ -115,5 +122,80 @@ class GatheringServiceTest {
 
         assertThatThrownBy(() -> gatheringService.closeGathering(1L))
                 .isInstanceOf(InvalidGatheringStateException.class);
+    }
+
+    @Test
+    void addVoter_savesVoterWithGeneratedToken() {
+        Gathering g = gatheringWithStatus(GatheringStatus.SETUP);
+        when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g));
+        when(tokenService.generateToken()).thenReturn("tok-abc");
+        when(tokenService.generateBackupCode()).thenReturn("BACK01");
+        when(gatheringVoterRepository.findByToken("tok-abc")).thenReturn(Optional.empty());
+        when(gatheringVoterRepository.findByBackupCode("BACK01")).thenReturn(Optional.empty());
+        when(gatheringVoterRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        GatheringVoter result = gatheringService.addVoter(1L, "Alice", "555-0001");
+
+        assertThat(result.getToken()).isEqualTo("tok-abc");
+        assertThat(result.getBackupCode()).isEqualTo("BACK01");
+        verify(gatheringVoterRepository).save(any(GatheringVoter.class));
+    }
+
+    @Test
+    void addVoter_throwsWhenGatheringInSession() {
+        Gathering g = gatheringWithStatus(GatheringStatus.IN_SESSION);
+        when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g));
+
+        assertThatThrownBy(() -> gatheringService.addVoter(1L, "Alice", "555-0001"))
+                .isInstanceOf(InvalidGatheringStateException.class);
+    }
+
+    @Test
+    void importVoters_addsOneVoterPerDto() {
+        Gathering g = gatheringWithStatus(GatheringStatus.SETUP);
+        when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g));
+        when(tokenService.generateToken()).thenReturn("tok1", "tok2", "tok3");
+        when(tokenService.generateBackupCode()).thenReturn("BC1", "BC2", "BC3");
+        when(gatheringVoterRepository.findByToken(any())).thenReturn(Optional.empty());
+        when(gatheringVoterRepository.findByBackupCode(any())).thenReturn(Optional.empty());
+        when(gatheringVoterRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        List<GatheringVoter> result = gatheringService.importVoters(1L, List.of(
+                new VoterImportDto("Alice", "111"),
+                new VoterImportDto("Bob", "222"),
+                new VoterImportDto("Carol", "333")
+        ));
+
+        assertThat(result).hasSize(3);
+        verify(gatheringVoterRepository, times(3)).save(any(GatheringVoter.class));
+    }
+
+    @Test
+    void getQuorumStatus_returnsCorrectData() {
+        Gathering g = gatheringWithStatus(GatheringStatus.IN_SESSION);
+        // helper already sets attendanceQuorumPct=60
+        when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g));
+        when(gatheringVoterRepository.countByGathering(g)).thenReturn(100L);
+        when(gatheringVoterRepository.countByGatheringAndCheckedInAtIsNotNullAndDepartedAtIsNull(g))
+                .thenReturn(70L);
+
+        QuorumStatus status = gatheringService.getQuorumStatus(1L);
+
+        assertThat(status.registered()).isEqualTo(100L);
+        assertThat(status.present()).isEqualTo(70L);
+        assertThat(status.quorumPct()).isEqualTo(60);
+        assertThat(status.met()).isTrue(); // 70 >= ceil(100 * 0.60) = 60
+    }
+
+    @Test
+    void closeGathering_succeedsWithNoOpenItems() {
+        Gathering g = gatheringWithStatus(GatheringStatus.IN_SESSION);
+        when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g));
+        when(votingItemRepository.existsByGatheringAndStatus(g, VotingItemStatus.OPEN)).thenReturn(false);
+        when(gatheringRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        gatheringService.closeGathering(1L);
+
+        assertThat(g.getStatus()).isEqualTo(GatheringStatus.CLOSED);
     }
 }
