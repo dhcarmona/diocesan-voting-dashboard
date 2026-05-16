@@ -4,6 +4,12 @@
 src/main/resources/static/assets/
 src/main/resources/static/index.html
 
+# =====================
+# Node.js (bundled runtime & modules)
+# =====================
+frontend/node/
+frontend/node_modules/
+
 
 target/
 build/
