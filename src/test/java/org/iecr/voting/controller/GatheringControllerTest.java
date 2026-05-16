@@ -159,7 +159,7 @@ class GatheringControllerTest {
 
         mockMvc.perform(get("/api/gatherings/1/quorum"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.met").value(true));
+                .andExpect(jsonPath("$.quorumReached").value(true));
     }
 
     @Test

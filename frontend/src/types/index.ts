@@ -2,8 +2,8 @@ export interface Gathering {
   id: number;
   name: string;
   date: string;
-  status: 'SETUP' | 'OPEN' | 'CLOSED';
-  quorumThreshold: number;
+  status: 'SETUP' | 'CHECK_IN' | 'IN_SESSION' | 'CLOSED';
+  attendanceQuorumPct: number;
 }
 
 export interface GatheringVoter {
@@ -17,37 +17,41 @@ export interface GatheringVoter {
 export interface VoterSummaryResponse {
   id: number;
   fullName: string;
+  token: string;
   present: boolean;
 }
 
 export interface VotingOption {
   id: number;
-  text: string;
+  label: string;
+  sequence: number;
   isAffirmative: boolean;
 }
 
 export interface VotingItem {
   id: number;
+  sequence: number;
+  type: 'RESOLUTION' | 'POSITION';
   title: string;
-  description: string;
+  bodyText?: string;
   status: 'PENDING' | 'OPEN' | 'CLOSED';
   options: VotingOption[];
 }
 
 export interface OptionCount {
   optionId: number;
-  text: string;
-  isAffirmative: boolean;
+  label: string;
   voteCount: number;
   percentage: number;
+  isAffirmative: boolean;
 }
 
 export interface VotingItemResult {
   itemId: number;
   title: string;
-  totalVotes: number;
-  counts: OptionCount[];
-  passed: boolean;
+  totalVotesCast: number;
+  optionCounts: OptionCount[];
+  passed: boolean | null;
 }
 
 export interface QuorumStatus {
@@ -79,9 +83,13 @@ export interface GatheringEvent {
 }
 
 export interface CreateVotingItemRequest {
+  type: 'RESOLUTION' | 'POSITION';
   title: string;
-  description: string;
-  options: { text: string; isAffirmative: boolean }[];
+  bodyText?: string;
+  approvalThresholdPct?: number;
+  approvalDenominator?: 'VOTES_CAST' | 'MEMBERS_PRESENT';
+  showLiveCounts?: boolean;
+  options: { label: string; isAffirmative: boolean }[];
 }
 
 export interface AdminUser {

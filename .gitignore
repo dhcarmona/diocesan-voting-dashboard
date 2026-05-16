@@ -1,6 +1,10 @@
 # =====================
-# Java & Build
+# Frontend Build Output (Vite → Spring Boot static)
 # =====================
+src/main/resources/static/assets/
+src/main/resources/static/index.html
+
+
 target/
 build/
 *.class

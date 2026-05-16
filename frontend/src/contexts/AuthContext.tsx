@@ -1,31 +1,34 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
-import { getMe } from '@/api/auth';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { TOKEN_KEY } from '@/api/client';
 
 interface AuthContextValue {
-  username: string | null;
-  loading: boolean;
-  setUsername: (u: string | null) => void;
+  isAuthenticated: boolean;
+  login: () => void;
+  logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue>({
-  username: null,
-  loading: true,
-  setUsername: () => {},
+  isAuthenticated: false,
+  login: () => {},
+  logout: () => {},
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [username, setUsername] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
+    () => !!sessionStorage.getItem(TOKEN_KEY)
+  );
 
-  useEffect(() => {
-    getMe()
-      .then((u) => setUsername(u.username))
-      .catch(() => setUsername(null))
-      .finally(() => setLoading(false));
-  }, []);
+  function login() {
+    setIsAuthenticated(true);
+  }
+
+  function logout() {
+    sessionStorage.removeItem(TOKEN_KEY);
+    setIsAuthenticated(false);
+  }
 
   return (
-    <AuthContext.Provider value={{ username, loading, setUsername }}>
+    <AuthContext.Provider value={{ isAuthenticated, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

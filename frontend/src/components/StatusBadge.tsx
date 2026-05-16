@@ -5,13 +5,17 @@ type Status = Gathering['status'] | VotingItem['status'];
 
 const labels: Record<Status, string> = {
   SETUP: 'Configuración',
-  OPEN: 'Abierta',
-  CLOSED: 'Cerrada',
+  CHECK_IN: 'Check-in',
+  IN_SESSION: 'En sesión',
+  OPEN: 'Abierto',
+  CLOSED: 'Cerrado',
   PENDING: 'Pendiente',
 };
 
 const variants: Record<Status, 'default' | 'success' | 'secondary' | 'warning'> = {
   SETUP: 'secondary',
+  CHECK_IN: 'warning',
+  IN_SESSION: 'success',
   OPEN: 'success',
   CLOSED: 'secondary',
   PENDING: 'warning',

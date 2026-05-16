@@ -32,6 +32,10 @@ export function ProjectorPage() {
   useGatheringEvents(gatheringId, handleEvent);
 
   useEffect(() => {
+    document.title = 'Proyector | Episcovoto';
+  }, []);
+
+  useEffect(() => {
     if (projector?.lastClosedResult) {
       setLastResult(projector.lastClosedResult);
     }
@@ -46,7 +50,9 @@ export function ProjectorPage() {
   }
 
   const { gathering, quorumStatus, currentOpenItem } = projector;
-  const pct = Math.round(quorumStatus.quorumPct * 100);
+  const attendancePct = quorumStatus.registered > 0
+    ? Math.round((quorumStatus.present / quorumStatus.registered) * 100)
+    : 0;
 
   return (
     <div className="min-h-screen bg-gray-950 text-white p-8 flex flex-col gap-8">
@@ -58,7 +64,7 @@ export function ProjectorPage() {
         </div>
         <div className="flex items-center gap-2">
           <Vote className="h-8 w-8 text-blue-400" />
-          <span className="text-2xl font-semibold text-blue-400">Quorulet</span>
+          <span className="text-2xl font-semibold text-blue-400">Episcovoto</span>
         </div>
       </div>
 
@@ -67,11 +73,11 @@ export function ProjectorPage() {
         <div className="flex justify-between items-baseline">
           <span className="text-xl font-semibold">Quórum</span>
           <span className={`text-2xl font-bold ${quorumStatus.quorumReached ? 'text-green-400' : 'text-red-400'}`}>
-            {quorumStatus.present} / {quorumStatus.registered} ({pct}%)
+            {quorumStatus.present} / {quorumStatus.registered} ({attendancePct}%)
           </span>
         </div>
         <Progress
-          value={pct}
+          value={attendancePct}
           className={`h-4 ${quorumStatus.quorumReached ? '[&>div]:bg-green-400' : '[&>div]:bg-red-400'}`}
         />
         <p className="text-center text-sm text-gray-400">
@@ -84,13 +90,13 @@ export function ProjectorPage() {
         <div className="bg-gray-900 rounded-2xl p-6 flex-1">
           <p className="text-sm text-blue-400 uppercase tracking-wider mb-2">Votación en curso</p>
           <h2 className="text-3xl font-bold mb-2">{currentOpenItem.title}</h2>
-          {currentOpenItem.description && (
-            <p className="text-gray-400 text-lg">{currentOpenItem.description}</p>
+          {currentOpenItem.bodyText && (
+            <p className="text-gray-400 text-lg">{currentOpenItem.bodyText}</p>
           )}
           <div className="mt-6 grid grid-cols-2 gap-4">
             {currentOpenItem.options.map((opt) => (
               <div key={opt.id} className={`rounded-xl p-4 text-center text-xl font-semibold ${opt.isAffirmative ? 'bg-green-900/50 border border-green-600' : 'bg-red-900/50 border border-red-600'}`}>
-                {opt.text}
+                {opt.label}
               </div>
             ))}
           </div>
@@ -112,13 +118,13 @@ function ResultPanel({ result }: { result: VotingItemResult }) {
       <p className="text-sm text-gray-400 uppercase tracking-wider mb-2">Resultado</p>
       <h2 className="text-2xl font-bold mb-1">{result.title}</h2>
       <p className={`text-lg font-semibold mb-4 ${result.passed ? 'text-green-400' : 'text-red-400'}`}>
-        {result.passed ? '✓ Aprobado' : '✗ No aprobado'} — {result.totalVotes} votos
+        {result.passed ? '✓ Aprobado' : '✗ No aprobado'} — {result.totalVotesCast} votos
       </p>
       <div className="space-y-3">
-        {result.counts.map((c) => (
+        {result.optionCounts.map((c) => (
           <div key={c.optionId}>
             <div className="flex justify-between mb-1">
-              <span className="text-lg">{c.text}</span>
+              <span className="text-lg">{c.label}</span>
               <span className="text-lg font-semibold">{c.voteCount} ({c.percentage.toFixed(0)}%)</span>
             </div>
             <div className="h-6 bg-gray-800 rounded-full overflow-hidden">

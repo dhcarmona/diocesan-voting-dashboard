@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getVoters, addVoter, removeVoter, openSession } from '@/api/gatherings';
+import { Link } from 'react-router-dom';
+import { getVoters, addVoter, removeVoter, advanceToCheckIn } from '@/api/gatherings';
 import type { Gathering } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,7 +19,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { toast } from '@/components/ui/use-toast';
-import { UserPlus, Trash2, Play } from 'lucide-react';
+import { UserPlus, Trash2, Play, Printer } from 'lucide-react';
 
 interface SetupTabProps {
   gathering: Gathering;
@@ -53,13 +54,13 @@ export function SetupTab({ gathering, onUpdate }: SetupTabProps) {
     onError: () => toast({ title: 'Error al eliminar delegado', variant: 'destructive' }),
   });
 
-  async function handleOpenSession() {
+  async function handleAdvanceToCheckIn() {
     try {
-      await openSession(gathering.id);
-      toast({ title: 'Sesión abierta' });
+      await advanceToCheckIn(gathering.id);
+      toast({ title: 'Avanzado a check-in' });
       onUpdate();
     } catch {
-      toast({ title: 'Error al abrir sesión', variant: 'destructive' });
+      toast({ title: 'Error al avanzar a check-in', variant: 'destructive' });
     }
   }
 
@@ -98,7 +99,17 @@ export function SetupTab({ gathering, onUpdate }: SetupTabProps) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Delegados registrados ({voters.length})</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base">Delegados registrados ({voters.length})</CardTitle>
+            {voters.length > 0 && (
+              <Link to={`/admin/gatherings/${gathering.id}/cards`}>
+                <Button variant="outline" size="sm">
+                  <Printer className="h-4 w-4 mr-1" />
+                  Imprimir tarjetas
+                </Button>
+              </Link>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           {voters.length === 0 && (
@@ -147,19 +158,19 @@ export function SetupTab({ gathering, onUpdate }: SetupTabProps) {
           <AlertDialogTrigger asChild>
             <Button className="w-full">
               <Play className="h-4 w-4 mr-1" />
-              Abrir sesión
+              Avanzar a check-in
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>¿Abrir sesión?</AlertDialogTitle>
+              <AlertDialogTitle>¿Avanzar a check-in?</AlertDialogTitle>
               <AlertDialogDescription>
-                Se abrirá la sesión con {voters.length} delegados registrados. Ya no se podrán agregar ni eliminar delegados.
+                Se iniciará la fase de check-in con {voters.length} delegados registrados. Ya no se podrán agregar ni eliminar delegados.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancelar</AlertDialogCancel>
-              <AlertDialogAction onClick={handleOpenSession}>Abrir sesión</AlertDialogAction>
+              <AlertDialogAction onClick={handleAdvanceToCheckIn}>Avanzar a check-in</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

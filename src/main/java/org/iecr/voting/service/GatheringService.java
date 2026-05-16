@@ -12,8 +12,10 @@ import org.iecr.voting.exception.QuorumNotMetException;
 import org.iecr.voting.repository.GatheringRepository;
 import org.iecr.voting.repository.GatheringVoterRepository;
 import org.iecr.voting.repository.VotingItemRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -78,6 +80,20 @@ public class GatheringService {
         voter.setBackupCode(backupCode);
 
         return gatheringVoterRepository.save(voter);
+    }
+
+    public void removeVoter(Long gatheringId, Long voterId) {
+        Gathering gathering = getGathering(gatheringId);
+        if (gathering.getStatus() != GatheringStatus.SETUP) {
+            throw new InvalidGatheringStateException(
+                    "Cannot remove voters from a gathering in status: " + gathering.getStatus());
+        }
+        GatheringVoter voter = gatheringVoterRepository.findById(voterId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Voter not found"));
+        if (!voter.getGathering().getId().equals(gatheringId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Voter not found in this gathering");
+        }
+        gatheringVoterRepository.delete(voter);
     }
 
     public List<GatheringVoter> importVoters(Long gatheringId, List<VoterImportDto> voters) {

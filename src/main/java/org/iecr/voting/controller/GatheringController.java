@@ -88,6 +88,12 @@ public class GatheringController {
         return ResponseEntity.created(location).body(VoterResponse.from(voter));
     }
 
+    @DeleteMapping("/{id}/voters/{voterId}")
+    public ResponseEntity<Void> removeVoter(@PathVariable Long id, @PathVariable Long voterId) {
+        gatheringService.removeVoter(id, voterId);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{id}/voters/import")
     public List<VoterResponse> importVoters(@PathVariable Long id,
                                              @Valid @RequestBody ImportVotersRequest request) {
@@ -120,6 +126,7 @@ public class GatheringController {
             List<VotingOption> options = votingService.getOptionsForItem(item.getId());
             currentOpenItem = VotingItemResponse.from(item, options);
         }
-        return new ProjectorStateResponse(GatheringResponse.from(gathering), quorum, currentOpenItem);
+        VotingResult lastClosedResult = votingService.getLastClosedResult(id).orElse(null);
+        return new ProjectorStateResponse(GatheringResponse.from(gathering), quorum, currentOpenItem, lastClosedResult);
     }
 }

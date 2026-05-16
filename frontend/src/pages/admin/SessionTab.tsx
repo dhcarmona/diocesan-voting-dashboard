@@ -7,6 +7,7 @@ import type { Gathering, CreateVotingItemRequest } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/StatusBadge';
 import { QuorumBar } from '@/components/QuorumBar';
@@ -34,8 +35,11 @@ export function SessionTab({ gathering, onUpdate }: SessionTabProps) {
   const queryClient = useQueryClient();
   const [newItemOpen, setNewItemOpen] = useState(false);
   const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [optionTexts, setOptionTexts] = useState(['A favor', 'En contra']);
+  const [bodyText, setBodyText] = useState('');
+  const [type, setType] = useState<'RESOLUTION' | 'POSITION'>('RESOLUTION');
+  const [approvalThresholdPct, setApprovalThresholdPct] = useState(50);
+  const [approvalDenominator, setApprovalDenominator] = useState<'VOTES_CAST' | 'MEMBERS_PRESENT'>('VOTES_CAST');
+  const [optionLabels, setOptionLabels] = useState(['A favor', 'En contra']);
 
   const { data: items = [], refetch: refetchItems } = useQuery({
     queryKey: ['voting-items', gathering.id],
@@ -61,8 +65,11 @@ export function SessionTab({ gathering, onUpdate }: SessionTabProps) {
       queryClient.invalidateQueries({ queryKey: ['voting-items', gathering.id] });
       setNewItemOpen(false);
       setTitle('');
-      setDescription('');
-      setOptionTexts(['A favor', 'En contra']);
+      setBodyText('');
+      setType('RESOLUTION');
+      setApprovalThresholdPct(50);
+      setApprovalDenominator('VOTES_CAST');
+      setOptionLabels(['A favor', 'En contra']);
       toast({ title: 'Punto de votación creado' });
     },
     onError: () => toast({ title: 'Error al crear punto', variant: 'destructive' }),
@@ -70,11 +77,18 @@ export function SessionTab({ gathering, onUpdate }: SessionTabProps) {
 
   function handleCreateItem(e: React.FormEvent) {
     e.preventDefault();
-    const options = optionTexts.map((text, i) => ({
-      text,
+    const options = optionLabels.map((label, i) => ({
+      label,
       isAffirmative: i === 0,
     }));
-    createMutation.mutate({ title, description, options });
+    createMutation.mutate({
+      type,
+      title,
+      bodyText: bodyText || undefined,
+      approvalThresholdPct: type === 'RESOLUTION' ? approvalThresholdPct : undefined,
+      approvalDenominator: type === 'RESOLUTION' ? approvalDenominator : undefined,
+      options,
+    });
   }
 
   async function handleOpenItem(itemId: number) {
@@ -122,7 +136,7 @@ export function SessionTab({ gathering, onUpdate }: SessionTabProps) {
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Puntos de votación</h2>
         <div className="flex gap-2">
-          {gathering.status === 'OPEN' && (
+          {gathering.status === 'IN_SESSION' && (
             <>
               <Dialog open={newItemOpen} onOpenChange={setNewItemOpen}>
                 <DialogTrigger asChild>
@@ -137,33 +151,73 @@ export function SessionTab({ gathering, onUpdate }: SessionTabProps) {
                   </DialogHeader>
                   <form onSubmit={handleCreateItem} className="space-y-4">
                     <div className="space-y-2">
+                      <Label htmlFor="item-type">Tipo</Label>
+                      <Select value={type} onValueChange={(v) => setType(v as 'RESOLUTION' | 'POSITION')}>
+                        <SelectTrigger id="item-type">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="RESOLUTION">Resolución</SelectItem>
+                          <SelectItem value="POSITION">Posición / Cargo</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
                       <Label htmlFor="title">Título</Label>
                       <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} required />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="desc">Descripción</Label>
-                      <Input id="desc" value={description} onChange={(e) => setDescription(e.target.value)} />
+                      <Label htmlFor="bodyText">Texto del punto <span className="text-muted-foreground text-xs">(opcional)</span></Label>
+                      <Input id="bodyText" value={bodyText} onChange={(e) => setBodyText(e.target.value)} />
                     </div>
+                    {type === 'RESOLUTION' && (
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-2">
+                          <Label htmlFor="threshold">Aprobación mínima (%)</Label>
+                          <Input
+                            id="threshold"
+                            type="number"
+                            min={1}
+                            max={100}
+                            value={approvalThresholdPct}
+                            onChange={(e) => setApprovalThresholdPct(Number(e.target.value))}
+                            required
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="denominator">Calculado sobre</Label>
+                          <Select value={approvalDenominator} onValueChange={(v) => setApprovalDenominator(v as 'VOTES_CAST' | 'MEMBERS_PRESENT')}>
+                            <SelectTrigger id="denominator">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="VOTES_CAST">Votos emitidos</SelectItem>
+                              <SelectItem value="MEMBERS_PRESENT">Miembros presentes</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    )}
                     <div className="space-y-2">
                       <Label>Opciones</Label>
-                      {optionTexts.map((opt, i) => (
+                      {optionLabels.map((opt, i) => (
                         <div key={i} className="flex gap-2">
                           <Input
                             value={opt}
                             onChange={(e) => {
-                              const updated = [...optionTexts];
+                              const updated = [...optionLabels];
                               updated[i] = e.target.value;
-                              setOptionTexts(updated);
+                              setOptionLabels(updated);
                             }}
                             placeholder={`Opción ${i + 1}`}
                             required
                           />
-                          {optionTexts.length > 2 && (
+                          {optionLabels.length > 2 && (
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon"
-                              onClick={() => setOptionTexts(optionTexts.filter((_, j) => j !== i))}
+                              onClick={() => setOptionLabels(optionLabels.filter((_, j) => j !== i))}
                             >
                               ×
                             </Button>
@@ -174,7 +228,7 @@ export function SessionTab({ gathering, onUpdate }: SessionTabProps) {
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => setOptionTexts([...optionTexts, ''])}
+                        onClick={() => setOptionLabels([...optionLabels, ''])}
                       >
                         + Agregar opción
                       </Button>
@@ -220,7 +274,7 @@ export function SessionTab({ gathering, onUpdate }: SessionTabProps) {
             key={item.id}
             item={item}
             gatheringId={gathering.id}
-            sessionOpen={gathering.status === 'OPEN'}
+            sessionOpen={gathering.status === 'IN_SESSION'}
             hasOpenItem={!!openItem && openItem.id !== item.id}
             onOpen={() => handleOpenItem(item.id)}
             onClose={() => handleCloseItem(item.id)}
@@ -290,9 +344,9 @@ function VotingItemCard({ item, gatheringId, sessionOpen, hasOpenItem, onOpen, o
       {item.status === 'CLOSED' && result && (
         <CardContent>
           <div className="space-y-1">
-            {result.counts.map((c) => (
+            {result.optionCounts.map((c) => (
               <div key={c.optionId} className="flex items-center gap-2 text-sm">
-                <span className="w-24 truncate font-medium">{c.text}</span>
+                <span className="w-24 truncate font-medium">{c.label}</span>
                 <div className="flex-1 bg-muted rounded-full h-2 overflow-hidden">
                   <div
                     className={`h-full rounded-full ${c.isAffirmative ? 'bg-green-500' : 'bg-red-400'}`}
@@ -304,7 +358,7 @@ function VotingItemCard({ item, gatheringId, sessionOpen, hasOpenItem, onOpen, o
                 </span>
               </div>
             ))}
-            <p className="text-xs text-muted-foreground mt-1">Total: {result.totalVotes} votos</p>
+            <p className="text-xs text-muted-foreground mt-1">Total: {result.totalVotesCast} votos</p>
           </div>
         </CardContent>
       )}

@@ -28,14 +28,15 @@ export function GatheringsListPage() {
     e.preventDefault();
     setCreating(true);
     try {
-      await createGathering({ name, date, quorumThreshold: threshold });
+      await createGathering({ name, date, attendanceQuorumPct: threshold });
       toast({ title: 'Asamblea creada' });
       setOpen(false);
       setName('');
       setDate('');
       setThreshold(50);
       refetch();
-    } catch {
+    } catch (err) {
+      console.error('Error al crear asamblea:', err);
       toast({ title: 'Error al crear asamblea', variant: 'destructive' });
     } finally {
       setCreating(false);

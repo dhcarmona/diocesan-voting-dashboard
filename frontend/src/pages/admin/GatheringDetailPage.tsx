@@ -46,7 +46,7 @@ export function GatheringDetailPage() {
         </a>
       </div>
 
-      <Tabs defaultValue={gathering.status === 'SETUP' ? 'setup' : gathering.status === 'OPEN' ? 'session' : 'session'}>
+      <Tabs defaultValue={gathering.status === 'SETUP' ? 'setup' : gathering.status === 'CHECK_IN' ? 'checkin' : 'session'}>
         <TabsList>
           <TabsTrigger value="setup">Configuración</TabsTrigger>
           <TabsTrigger value="checkin" disabled={gathering.status === 'SETUP'}>
@@ -60,7 +60,7 @@ export function GatheringDetailPage() {
           <SetupTab gathering={gathering} onUpdate={refetch} />
         </TabsContent>
         <TabsContent value="checkin">
-          <CheckInTab gatheringId={gatheringId} />
+          <CheckInTab gatheringId={gatheringId} onUpdate={refetch} />
         </TabsContent>
         <TabsContent value="session">
           <SessionTab gathering={gathering} onUpdate={refetch} />

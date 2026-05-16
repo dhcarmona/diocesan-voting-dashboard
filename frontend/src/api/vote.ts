@@ -23,5 +23,5 @@ export async function getCurrentItem(token: string): Promise<VotingItem | null> 
 }
 
 export async function castVote(token: string, optionId: number) {
-  await client.post('/vote/cast', { token, optionId });
+  await client.post('/vote/submit', { token, optionId });
 }

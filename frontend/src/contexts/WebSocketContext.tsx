@@ -9,6 +9,7 @@ import {
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import type { GatheringEvent } from '@/types';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface WebSocketContextValue {
   subscribe: (gatheringId: number, handler: (event: GatheringEvent) => void) => () => void;
@@ -19,20 +20,24 @@ const WebSocketContext = createContext<WebSocketContextValue>({
 });
 
 export function WebSocketProvider({ children }: { children: ReactNode }) {
+  const { isAuthenticated } = useAuth();
   const clientRef = useRef<Client | null>(null);
   const handlersRef = useRef<Map<number, Set<(e: GatheringEvent) => void>>>(new Map());
   const [connected, setConnected] = useState(false);
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      clientRef.current?.deactivate();
+      clientRef.current = null;
+      setConnected(false);
+      return;
+    }
+
     const stompClient = new Client({
       webSocketFactory: () => new SockJS('/ws'),
       reconnectDelay: 5000,
-      onConnect: () => {
-        setConnected(true);
-      },
-      onDisconnect: () => {
-        setConnected(false);
-      },
+      onConnect: () => setConnected(true),
+      onDisconnect: () => setConnected(false),
     });
 
     stompClient.activate();
@@ -41,7 +46,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     return () => {
       stompClient.deactivate();
     };
-  }, []);
+  }, [isAuthenticated]);
 
   const subscribe = (gatheringId: number, handler: (event: GatheringEvent) => void) => {
     if (!handlersRef.current.has(gatheringId)) {

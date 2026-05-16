@@ -184,7 +184,7 @@ class GatheringServiceTest {
         assertThat(status.registered()).isEqualTo(100L);
         assertThat(status.present()).isEqualTo(70L);
         assertThat(status.quorumPct()).isEqualTo(60);
-        assertThat(status.met()).isTrue(); // 70 >= ceil(100 * 0.60) = 60
+        assertThat(status.quorumReached()).isTrue(); // 70 >= ceil(100 * 0.60) = 60
     }
 
     @Test

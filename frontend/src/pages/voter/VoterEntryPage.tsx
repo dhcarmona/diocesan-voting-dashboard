@@ -14,7 +14,6 @@ export function VoterEntryPage() {
   const [token, setToken] = useState('');
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   async function handleTokenSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -27,25 +26,12 @@ export function VoterEntryPage() {
     setLoading(true);
     try {
       const voter = await checkInWithCode(code.trim());
-      setSuccessMsg(`¡Has ingresado correctamente, ${voter.fullName}! Espera las instrucciones de la sesión.`);
+      navigate(`/vote/${voter.token}`);
     } catch {
       toast({ title: 'Código incorrecto o ya utilizado', variant: 'destructive' });
     } finally {
       setLoading(false);
     }
-  }
-
-  if (successMsg) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-muted p-4">
-        <Card className="w-full max-w-sm text-center">
-          <CardContent className="pt-8 pb-8">
-            <Vote className="h-12 w-12 text-green-500 mx-auto mb-4" />
-            <p className="text-lg font-medium">{successMsg}</p>
-          </CardContent>
-        </Card>
-      </div>
-    );
   }
 
   return (

@@ -1,16 +1,17 @@
 package org.iecr.voting.controller;
 
+import org.iecr.voting.config.AdminSessionAuthFilter;
 import org.iecr.voting.config.SecurityConfig;
 import org.iecr.voting.service.GatheringService;
 import org.iecr.voting.service.VoterService;
 import org.iecr.voting.service.VotingService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -37,13 +38,18 @@ class AdminAuthControllerTest {
     @MockBean
     private VotingService votingService;
 
+    @AfterEach
+    void clearTokens() {
+        AdminSessionAuthFilter.removeToken("test-token");
+    }
+
     @Test
     void login_returns200WithValidPassword() throws Exception {
         mockMvc.perform(post("/api/admin/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"admin\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Login successful"));
+                .andExpect(jsonPath("$.token").isNotEmpty());
     }
 
     @Test
@@ -63,19 +69,18 @@ class AdminAuthControllerTest {
     }
 
     @Test
-    void protectedRoute_returns401WithoutSession() throws Exception {
+    void protectedRoute_returns401WithoutToken() throws Exception {
         mockMvc.perform(get("/api/gatherings"))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
-    void protectedRoute_returns200WithSession() throws Exception {
+    void protectedRoute_returns200WithToken() throws Exception {
+        AdminSessionAuthFilter.addToken("test-token");
         given(gatheringService.listGatherings()).willReturn(List.of());
 
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute("ADMIN_AUTHENTICATED", true);
-
-        mockMvc.perform(get("/api/gatherings").session(session))
+        mockMvc.perform(get("/api/gatherings")
+                        .header("X-Admin-Token", "test-token"))
                 .andExpect(status().isOk());
     }
 }

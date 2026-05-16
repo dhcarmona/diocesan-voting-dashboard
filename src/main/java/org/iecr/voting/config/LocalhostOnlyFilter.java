@@ -4,14 +4,25 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 
 public class LocalhostOnlyFilter extends OncePerRequestFilter {
 
-    private static final String LOCALHOST_V4 = "127.0.0.1";
-    private static final String LOCALHOST_V6 = "::1";
+    private static final Logger log = LoggerFactory.getLogger(LocalhostOnlyFilter.class);
+
+    private static boolean isLoopback(String remoteAddr) {
+        try {
+            return InetAddress.getByName(remoteAddr).isLoopbackAddress();
+        } catch (UnknownHostException e) {
+            return false;
+        }
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -19,7 +30,9 @@ public class LocalhostOnlyFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         if (path.startsWith("/api/gatherings") && !isProjectorEndpoint(request)) {
             String remoteAddr = request.getRemoteAddr();
-            if (!LOCALHOST_V4.equals(remoteAddr) && !LOCALHOST_V6.equals(remoteAddr)) {
+            log.debug("[LocalhostFilter] {} {} | remoteAddr={}", request.getMethod(), path, remoteAddr);
+            if (!isLoopback(remoteAddr)) {
+                log.warn("[LocalhostFilter] BLOCKED {} from {}", path, remoteAddr);
                 response.sendError(HttpServletResponse.SC_FORBIDDEN, "Access restricted to localhost");
                 return;
             }
@@ -32,3 +45,4 @@ public class LocalhostOnlyFilter extends OncePerRequestFilter {
                 && request.getRequestURI().matches("/api/gatherings/[^/]+/projector");
     }
 }
+

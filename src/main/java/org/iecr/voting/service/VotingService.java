@@ -309,6 +309,15 @@ public class VotingService {
     }
 
     @Transactional(readOnly = true)
+    public Optional<VotingResult> getLastClosedResult(Long gatheringId) {
+        Gathering gathering = gatheringRepository.findById(gatheringId)
+                .orElseThrow(() -> new GatheringNotFoundException(gatheringId));
+        return votingItemRepository
+                .findTopByGatheringAndStatusOrderBySequenceDesc(gathering, VotingItemStatus.CLOSED)
+                .map(item -> getResults(item.getId()));
+    }
+
+    @Transactional(readOnly = true)
     public List<VotingOption> getOptionsForItem(Long itemId) {
         VotingItem item = votingItemRepository.findById(itemId)
                 .orElseThrow(() -> new VotingItemNotFoundException(itemId));

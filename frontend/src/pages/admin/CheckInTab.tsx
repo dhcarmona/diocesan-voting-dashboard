@@ -1,16 +1,32 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import { getVoters, getQuorumStatus } from '@/api/gatherings';
+import { getVoters, getQuorumStatus, openSession } from '@/api/gatherings';
 import { useGatheringEvents } from '@/hooks/useGatheringEvents';
 import { QuorumBar } from '@/components/QuorumBar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import { toast } from '@/components/ui/use-toast';
+import { Play } from 'lucide-react';
 
 interface CheckInTabProps {
   gatheringId: number;
+  onUpdate: () => void;
 }
 
-export function CheckInTab({ gatheringId }: CheckInTabProps) {
+export function CheckInTab({ gatheringId, onUpdate }: CheckInTabProps) {
+  const queryClient = useQueryClient();
   const { data: voters = [], refetch: refetchVoters } = useQuery({
     queryKey: ['voters', gatheringId],
     queryFn: () => getVoters(gatheringId),
@@ -29,6 +45,19 @@ export function CheckInTab({ gatheringId }: CheckInTabProps) {
   }, [refetchVoters, refetchQuorum]);
 
   useGatheringEvents(gatheringId, handleEvent);
+
+  const openMutation = useMutation({
+    mutationFn: () => openSession(gatheringId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['gathering', gatheringId] });
+      toast({ title: 'Sesión abierta' });
+      onUpdate();
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.message ?? 'Error al abrir sesión';
+      toast({ title: msg, variant: 'destructive' });
+    },
+  });
 
   const present = voters.filter((v) => v.present);
   const absent = voters.filter((v) => !v.present);
@@ -74,6 +103,29 @@ export function CheckInTab({ gatheringId }: CheckInTabProps) {
           </CardContent>
         </Card>
       </div>
+
+      {quorum?.quorumReached && (
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button className="w-full" disabled={openMutation.isPending}>
+              <Play className="h-4 w-4 mr-1" />
+              Abrir sesión
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Abrir sesión?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Se abrirá la sesión con {present.length} delegados presentes. Los delegados podrán votar en los temas de la agenda.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction onClick={() => openMutation.mutate()}>Abrir sesión</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </div>
   );
 }

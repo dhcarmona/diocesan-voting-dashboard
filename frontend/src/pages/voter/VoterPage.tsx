@@ -19,6 +19,8 @@ export function VoterPage() {
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const votedItemIdRef = useRef<number | null>(null);
+  const currentItemIdRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!token) {
@@ -30,6 +32,7 @@ export function VoterPage() {
       try {
         const v = await checkInWithToken(token!);
         setVoter(v);
+        document.title = `${v.fullName} | Episcovoto`;
         setVoterState('WAITING');
         startPolling();
       } catch (err) {
@@ -58,9 +61,19 @@ export function VoterPage() {
         if (item) {
           setCurrentItem(item);
           if (item.status === 'OPEN') {
-            setHasVoted(false);
-            setSelectedOption(null);
-            setVoterState('VOTING');
+            const isNewItem = item.id !== currentItemIdRef.current;
+            currentItemIdRef.current = item.id;
+            if (isNewItem) {
+              // Fresh item — reset selection and voted state
+              setHasVoted(false);
+              setSelectedOption(null);
+              votedItemIdRef.current = null;
+              setVoterState('VOTING');
+            } else if (item.id !== votedItemIdRef.current) {
+              // Same item, still open, not yet voted — stay in VOTING without clearing selection
+              setVoterState('VOTING');
+            }
+            // else: same item, already voted — stay in VOTED state
           } else {
             setVoterState('WAITING');
           }
@@ -80,6 +93,7 @@ export function VoterPage() {
     try {
       await castVote(token, selectedOption);
       setHasVoted(true);
+      votedItemIdRef.current = currentItem?.id ?? null;
       setVoterState('VOTED');
       toast({ title: 'Voto registrado exitosamente' });
     } catch {
@@ -132,8 +146,8 @@ export function VoterPage() {
             <div className="space-y-4">
               <div>
                 <h2 className="font-semibold text-lg">{currentItem.title}</h2>
-                {currentItem.description && (
-                  <p className="text-sm text-muted-foreground mt-1">{currentItem.description}</p>
+                {currentItem.bodyText && (
+                  <p className="text-sm text-muted-foreground mt-1">{currentItem.bodyText}</p>
                 )}
               </div>
 
@@ -154,7 +168,7 @@ export function VoterPage() {
                           : 'border-muted-foreground/20 hover:border-primary/50'
                       }`}
                     >
-                      {opt.text}
+                      {opt.label}
                     </button>
                   ))}
                   <Button

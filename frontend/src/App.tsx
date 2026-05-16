@@ -7,6 +7,7 @@ import { Layout } from '@/components/Layout';
 import { LoginPage } from '@/pages/admin/LoginPage';
 import { GatheringsListPage } from '@/pages/admin/GatheringsListPage';
 import { GatheringDetailPage } from '@/pages/admin/GatheringDetailPage';
+import { VoterCardsPage } from '@/pages/admin/VoterCardsPage';
 import { VoterEntryPage } from '@/pages/voter/VoterEntryPage';
 import { VoterPage } from '@/pages/voter/VoterPage';
 import { ProjectorPage } from '@/pages/projector/ProjectorPage';
@@ -14,9 +15,8 @@ import { ProjectorPage } from '@/pages/projector/ProjectorPage';
 const queryClient = new QueryClient();
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { username, loading } = useAuth();
-  if (loading) return null;
-  if (!username) return <Navigate to="/admin/login" replace />;
+  const { isAuthenticated } = useAuth();
+  if (!isAuthenticated) return <Navigate to="/admin/login" replace />;
   return <>{children}</>;
 }
 
@@ -38,6 +38,7 @@ export default function App() {
               >
                 <Route index element={<GatheringsListPage />} />
                 <Route path="gatherings/:id" element={<GatheringDetailPage />} />
+                <Route path="gatherings/:id/cards" element={<VoterCardsPage />} />
               </Route>
               <Route path="/vote" element={<VoterEntryPage />} />
               <Route path="/vote/:token" element={<VoterPage />} />

@@ -11,7 +11,7 @@ export async function getGathering(id: number) {
   return res.data;
 }
 
-export async function createGathering(data: { name: string; date: string; quorumThreshold: number }) {
+export async function createGathering(data: { name: string; date: string; location?: string; attendanceQuorumPct: number }) {
   const res = await client.post<Gathering>('/gatherings', data);
   return res.data;
 }
@@ -21,8 +21,8 @@ export async function getVoters(gatheringId: number) {
   return res.data;
 }
 
-export async function addVoter(gatheringId: number, fullName: string) {
-  const res = await client.post<GatheringVoter>(`/gatherings/${gatheringId}/voters`, { fullName });
+export async function addVoter(gatheringId: number, fullName: string, phoneNumber?: string) {
+  const res = await client.post<GatheringVoter>(`/gatherings/${gatheringId}/voters`, { fullName, phoneNumber });
   return res.data;
 }
 
@@ -30,9 +30,12 @@ export async function removeVoter(gatheringId: number, voterId: number) {
   await client.delete(`/gatherings/${gatheringId}/voters/${voterId}`);
 }
 
+export async function advanceToCheckIn(gatheringId: number) {
+  await client.post(`/gatherings/${gatheringId}/advance-to-check-in`);
+}
+
 export async function openSession(gatheringId: number) {
-  const res = await client.post<Gathering>(`/gatherings/${gatheringId}/open`);
-  return res.data;
+  await client.post(`/gatherings/${gatheringId}/open-session`);
 }
 
 export async function closeSession(gatheringId: number) {
