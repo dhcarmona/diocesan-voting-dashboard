@@ -15,7 +15,7 @@
   <path d="M 40 75 L 100 105 L 160 75 L 160 145 L 100 175 L 40 145 Z" fill="#1F3E63" stroke="#204066" stroke-width="6" stroke-linejoin="round" />
 
   <!-- Simplified White Cross centered on the front edge -->
-  <rect x="94" y="108" width="12" height="68" fill="#FFFFFF" rx="1" />
+  <rect x="94" y="108" width="12" height="70" fill="#FFFFFF" rx="1" />
   <rect x="75" y="126" width="50" height="12" fill="#FFFFFF" rx="1" />
 
   <!-- Typography -->

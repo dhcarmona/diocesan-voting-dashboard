@@ -273,7 +273,7 @@ class VotingServiceTest {
         when(votingItemRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         VotingItem result = votingService.addVotingItem(1L, VotingItemType.POSITION, "Test Title",
-                null, null, null, false);
+                null, null, null, null, false);
 
         assertThat(result.getStatus()).isEqualTo(VotingItemStatus.PENDING);
         assertThat(result.getSequence()).isEqualTo(1);
@@ -285,7 +285,7 @@ class VotingServiceTest {
         when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g));
 
         assertThatThrownBy(() -> votingService.addVotingItem(1L, VotingItemType.RESOLUTION, "Test",
-                null, null, null, false))
+                null, null, null, null, false))
                 .isInstanceOf(InvalidGatheringStateException.class);
     }
 
@@ -306,7 +306,7 @@ class VotingServiceTest {
                 .thenReturn(List.of(opt1, opt2));
         when(votingOptionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        VotingOption result = votingService.addOption(10L, "Third Option", false);
+        VotingOption result = votingService.addOption(10L, "Third Option", false, null);
 
         assertThat(result.getSequence()).isEqualTo(3);
     }
@@ -384,6 +384,128 @@ class VotingServiceTest {
 
         assertThatThrownBy(() -> votingService.declareTieWinner(10L, 100L))
                 .isInstanceOf(InvalidGatheringStateException.class);
+    }
+
+    // ---- projector pin tests ----
+
+    @Test
+    void closeVotingItem_clearsPinnedProjectorPin() {
+        Gathering g = gathering(1L, GatheringStatus.IN_SESSION);
+        VotingItem closedItem20 = item(20L, VotingItemStatus.CLOSED, VotingItemType.POSITION, g);
+        VotingItem openItem10 = item(10L, VotingItemStatus.OPEN, VotingItemType.POSITION, g);
+
+        // Pin item 20 for gathering 1
+        when(votingItemRepository.findById(20L)).thenReturn(Optional.of(closedItem20));
+        votingService.pinProjectorResult(1L, 20L);
+
+        // Now close item 10 — this should clear the pin
+        when(votingItemRepository.findById(10L)).thenReturn(Optional.of(openItem10));
+        when(votingItemRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(votingOptionRepository.findByVotingItemOrderBySequenceAsc(openItem10)).thenReturn(List.of());
+        when(voteRepository.countByVotingItem(openItem10)).thenReturn(0L);
+        when(gatheringVoterRepository.countByGatheringAndCheckedInAtIsNotNullAndDepartedAtIsNull(g)).thenReturn(4L);
+
+        votingService.closeVotingItem(10L);
+
+        assertThat(votingService.getPinnedResult(1L)).isEmpty();
+    }
+
+    @Test
+    void getPinnedResult_returnsEmpty_whenNoPinSet() {
+        assertThat(votingService.getPinnedResult(999L)).isEmpty();
+    }
+
+    @Test
+    void getPinnedResult_returnsResult_whenPinned() {
+        Gathering g = gathering(1L, GatheringStatus.IN_SESSION);
+        VotingItem closedItem = item(10L, VotingItemStatus.CLOSED, VotingItemType.RESOLUTION, g);
+        VotingOption opt1 = option(1L, closedItem, true);
+        VotingOption opt2 = option(2L, closedItem, false);
+
+        when(votingItemRepository.findById(10L)).thenReturn(Optional.of(closedItem));
+        when(votingOptionRepository.findByVotingItemOrderBySequenceAsc(closedItem)).thenReturn(List.of(opt1, opt2));
+        when(voteRepository.countByVotingItem(closedItem)).thenReturn(4L);
+        when(voteRepository.countByVotingOption(opt1)).thenReturn(3L);
+        when(voteRepository.countByVotingOption(opt2)).thenReturn(1L);
+        when(gatheringVoterRepository.countByGatheringAndCheckedInAtIsNotNullAndDepartedAtIsNull(g)).thenReturn(4L);
+
+        votingService.pinProjectorResult(1L, 10L);
+
+        Optional<VotingResult> result = votingService.getPinnedResult(1L);
+
+        assertThat(result).isPresent();
+        assertThat(result.get().itemId()).isEqualTo(10L);
+    }
+
+    @Test
+    void getLastClosedResult_delegatesToCorrectRepoMethod() {
+        Gathering g = gathering(1L, GatheringStatus.IN_SESSION);
+        when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g));
+        when(votingItemRepository.findTopByGatheringAndStatusOrderByClosedAtDesc(g, VotingItemStatus.CLOSED))
+                .thenReturn(Optional.empty());
+
+        Optional<VotingResult> result = votingService.getLastClosedResult(1L);
+
+        assertThat(result).isEmpty();
+        verify(votingItemRepository).findTopByGatheringAndStatusOrderByClosedAtDesc(g, VotingItemStatus.CLOSED);
+    }
+
+    // ---- option color tests ----
+
+    @Test
+    void addOption_persistsColor() {
+        Gathering g = gathering(1L, GatheringStatus.IN_SESSION);
+        VotingItem votingItem = item(10L, VotingItemStatus.PENDING, VotingItemType.RESOLUTION, g);
+
+        when(votingItemRepository.findById(10L)).thenReturn(Optional.of(votingItem));
+        when(votingOptionRepository.findByVotingItemOrderBySequenceAsc(votingItem)).thenReturn(List.of());
+        when(votingOptionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        VotingOption saved = votingService.addOption(10L, "Yes", true, "green");
+
+        assertThat(saved.getColor()).isEqualTo("green");
+    }
+
+    @Test
+    void getResults_includesOptionColorInOptionCount() {
+        Gathering g = gathering(1L, GatheringStatus.IN_SESSION);
+        VotingItem closedItem = item(10L, VotingItemStatus.CLOSED, VotingItemType.RESOLUTION, g);
+
+        VotingOption opt1 = option(1L, closedItem, true);
+        opt1.setColor("green");
+        VotingOption opt2 = option(2L, closedItem, false);
+        opt2.setColor("red");
+
+        when(votingItemRepository.findById(10L)).thenReturn(Optional.of(closedItem));
+        when(votingOptionRepository.findByVotingItemOrderBySequenceAsc(closedItem)).thenReturn(List.of(opt1, opt2));
+        when(voteRepository.countByVotingItem(closedItem)).thenReturn(4L);
+        when(voteRepository.countByVotingOption(opt1)).thenReturn(3L);
+        when(voteRepository.countByVotingOption(opt2)).thenReturn(1L);
+        when(gatheringVoterRepository.countByGatheringAndCheckedInAtIsNotNullAndDepartedAtIsNull(g)).thenReturn(4L);
+
+        VotingResult result = votingService.getResults(10L);
+
+        assertThat(result.optionCounts().get(0).color()).isEqualTo("green");
+        assertThat(result.optionCounts().get(1).color()).isEqualTo("red");
+    }
+
+    @Test
+    void getResults_includesBodyText() {
+        Gathering g = gathering(1L, GatheringStatus.IN_SESSION);
+        VotingItem closedItem = item(10L, VotingItemStatus.CLOSED, VotingItemType.RESOLUTION, g);
+        closedItem.setBodyText("Test motion text");
+
+        VotingOption opt = option(1L, closedItem, true);
+
+        when(votingItemRepository.findById(10L)).thenReturn(Optional.of(closedItem));
+        when(votingOptionRepository.findByVotingItemOrderBySequenceAsc(closedItem)).thenReturn(List.of(opt));
+        when(voteRepository.countByVotingItem(closedItem)).thenReturn(1L);
+        when(voteRepository.countByVotingOption(opt)).thenReturn(1L);
+        when(gatheringVoterRepository.countByGatheringAndCheckedInAtIsNotNullAndDepartedAtIsNull(g)).thenReturn(1L);
+
+        VotingResult result = votingService.getResults(10L);
+
+        assertThat(result.bodyText()).isEqualTo("Test motion text");
     }
 
     // ---- getCurrentOpenItem / getOptionsForItem tests ----

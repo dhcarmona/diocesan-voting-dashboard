@@ -1,9 +1,14 @@
 package org.iecr.voting.controller;
 
 import org.iecr.voting.dto.QuorumStatus;
+import org.iecr.voting.dto.OptionCount;
+import org.iecr.voting.dto.VotingResult;
 import org.iecr.voting.entity.Gathering;
 import org.iecr.voting.entity.GatheringVoter;
 import org.iecr.voting.enums.GatheringStatus;
+import org.iecr.voting.enums.TieBehavior;
+import org.iecr.voting.enums.VotingItemStatus;
+import org.iecr.voting.enums.VotingItemType;
 import org.iecr.voting.exception.GatheringNotFoundException;
 import org.iecr.voting.exception.QuorumNotMetException;
 import org.iecr.voting.service.GatheringService;
@@ -207,5 +212,55 @@ class GatheringControllerTest {
         mockMvc.perform(get("/api/gatherings/1/projector"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.currentOpenItem").doesNotExist());
+    }
+
+    private VotingResult buildVotingResult(Long itemId, String title) {
+        return new VotingResult(itemId, VotingItemType.RESOLUTION, title, null,
+                VotingItemStatus.CLOSED, List.of(), 3, 4, true, null, false, null,
+                TieBehavior.STRICT_MAJORITY);
+    }
+
+    @Test
+    void getProjectorState_includesLastClosedResult_whenNoPinSet() throws Exception {
+        Gathering g = buildGathering(1L, "Convention");
+        VotingResult lastClosed = buildVotingResult(42L, "Last Resolution");
+
+        given(gatheringService.getGathering(1L)).willReturn(g);
+        given(gatheringService.getQuorumStatus(1L)).willReturn(new QuorumStatus(100, 65, 60, true));
+        given(votingService.getCurrentOpenItem(1L)).willReturn(Optional.empty());
+        given(votingService.getPinnedResult(1L)).willReturn(Optional.empty());
+        given(votingService.getLastClosedResult(1L)).willReturn(Optional.of(lastClosed));
+        given(votingService.getAllClosedResults(1L)).willReturn(List.of(lastClosed));
+
+        mockMvc.perform(get("/api/gatherings/1/projector"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastClosedResult.itemId").value(42))
+                .andExpect(jsonPath("$.closedResults", hasSize(1)));
+    }
+
+    @Test
+    void getProjectorState_prefersPinnedResultOverLastClosed() throws Exception {
+        Gathering g = buildGathering(1L, "Convention");
+        VotingResult pinnedResult = buildVotingResult(99L, "Pinned Resolution");
+        VotingResult lastClosed = buildVotingResult(50L, "Last Resolution");
+
+        given(gatheringService.getGathering(1L)).willReturn(g);
+        given(gatheringService.getQuorumStatus(1L)).willReturn(new QuorumStatus(100, 65, 60, true));
+        given(votingService.getCurrentOpenItem(1L)).willReturn(Optional.empty());
+        given(votingService.getPinnedResult(1L)).willReturn(Optional.of(pinnedResult));
+        given(votingService.getLastClosedResult(1L)).willReturn(Optional.of(lastClosed));
+        given(votingService.getAllClosedResults(1L)).willReturn(List.of(lastClosed));
+
+        mockMvc.perform(get("/api/gatherings/1/projector"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastClosedResult.itemId").value(99));
+    }
+
+    @Test
+    void pinProjectorResult_returns204() throws Exception {
+        willDoNothing().given(votingService).pinProjectorResult(1L, 5L);
+
+        mockMvc.perform(post("/api/gatherings/1/projector/pin/5"))
+                .andExpect(status().isNoContent());
     }
 }

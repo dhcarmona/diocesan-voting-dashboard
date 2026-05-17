@@ -10,4 +10,6 @@ public interface VoterParticipationRepository extends JpaRepository<VoterPartici
     boolean existsByGatheringVoterAndVotingItem(GatheringVoter voter, VotingItem item);
 
     long countByVotingItem(VotingItem item);
+
+    void deleteByVotingItem(VotingItem item);
 }

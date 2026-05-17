@@ -6,6 +6,7 @@ import org.iecr.voting.entity.Gathering;
 import org.iecr.voting.entity.VotingItem;
 import org.iecr.voting.entity.VotingOption;
 import org.iecr.voting.enums.GatheringStatus;
+import org.iecr.voting.enums.TieBehavior;
 import org.iecr.voting.enums.VotingItemStatus;
 import org.iecr.voting.enums.VotingItemType;
 import org.iecr.voting.exception.InvalidGatheringStateException;
@@ -101,10 +102,10 @@ class VotingItemControllerTest {
         VotingOption opt1 = buildOption(1L, item, "Yes");
         VotingOption opt2 = buildOption(2L, item, "No");
 
-        given(votingService.addVotingItem(eq(1L), any(), any(), any(), any(), any(), anyBoolean()))
+        given(votingService.addVotingItem(eq(1L), any(), any(), any(), any(), any(), any(), anyBoolean()))
                 .willReturn(item);
-        given(votingService.addOption(eq(10L), eq("Yes"), eq(true))).willReturn(opt1);
-        given(votingService.addOption(eq(10L), eq("No"), eq(false))).willReturn(opt2);
+        given(votingService.addOption(eq(10L), eq("Yes"), eq(true), any())).willReturn(opt1);
+        given(votingService.addOption(eq(10L), eq("No"), eq(false), any())).willReturn(opt2);
 
         mockMvc.perform(post("/api/gatherings/1/items")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -166,9 +167,9 @@ class VotingItemControllerTest {
     @Test
     void getResults_returns200() throws Exception {
         VotingResult result = new VotingResult(
-                5L, VotingItemType.RESOLUTION, "Test Resolution", VotingItemStatus.CLOSED,
-                List.of(new OptionCount(1L, "Yes", 10, 100.0, true)),
-                10, 15, true, null, false, null
+                5L, VotingItemType.RESOLUTION, "Test Resolution", null, VotingItemStatus.CLOSED,
+                List.of(new OptionCount(1L, "Yes", 10, 100.0, true, null)),
+                10, 15, true, null, false, null, TieBehavior.STRICT_MAJORITY
         );
         given(votingService.getResults(5L)).willReturn(result);
 

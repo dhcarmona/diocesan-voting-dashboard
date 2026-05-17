@@ -1,10 +1,12 @@
 package org.iecr.voting.integration;
 
+import org.iecr.voting.dto.OptionCount;
 import org.iecr.voting.dto.VoterImportDto;
 import org.iecr.voting.dto.VotingResult;
 import org.iecr.voting.entity.*;
 import org.iecr.voting.enums.ApprovalDenominator;
 import org.iecr.voting.enums.GatheringStatus;
+import org.iecr.voting.enums.TieBehavior;
 import org.iecr.voting.enums.VotingItemType;
 import org.iecr.voting.exception.AlreadyVotedException;
 import org.iecr.voting.exception.QuorumNotMetException;
@@ -75,11 +77,12 @@ class VotingFlowIntegrationTest {
                 "Do you approve the annual budget?",
                 50,
                 ApprovalDenominator.VOTES_CAST,
+                TieBehavior.STRICT_MAJORITY,
                 false
         );
 
-        VotingOption yesOption = votingService.addOption(resolutionItem.getId(), "Sí", true);
-        VotingOption noOption = votingService.addOption(resolutionItem.getId(), "No", false);
+        VotingOption yesOption = votingService.addOption(resolutionItem.getId(), "Sí", true, null);
+        VotingOption noOption = votingService.addOption(resolutionItem.getId(), "No", false, null);
 
         // 7. Open the voting item
         votingService.openVotingItem(resolutionItem.getId());
@@ -113,8 +116,8 @@ class VotingFlowIntegrationTest {
 
         VotingItem item = votingService.addVotingItem(
                 gathering.getId(), VotingItemType.RESOLUTION, "Test", null, 50,
-                ApprovalDenominator.VOTES_CAST, false);
-        VotingOption opt = votingService.addOption(item.getId(), "Yes", true);
+                ApprovalDenominator.VOTES_CAST, TieBehavior.STRICT_MAJORITY, false);
+        VotingOption opt = votingService.addOption(item.getId(), "Yes", true, null);
         votingService.openVotingItem(item.getId());
 
         // First vote succeeds
@@ -138,18 +141,18 @@ class VotingFlowIntegrationTest {
 
         VotingItem item = votingService.addVotingItem(
                 gathering.getId(), VotingItemType.RESOLUTION, "Anonymity Resolution", null,
-                50, ApprovalDenominator.VOTES_CAST, false);
-        VotingOption opt = votingService.addOption(item.getId(), "Aye", true);
+                50, ApprovalDenominator.VOTES_CAST, TieBehavior.STRICT_MAJORITY, false);
+        VotingOption opt = votingService.addOption(item.getId(), "Aye", true, null);
         votingService.openVotingItem(item.getId());
 
         votingService.submitVote(voter.getToken(), opt.getId());
 
-        // Both tables have exactly one record
-        assertThat(voterParticipationRepository.count()).isEqualTo(1);
-        assertThat(voteRepository.count()).isEqualTo(1);
+        // Both tables have exactly one record for this item
+        assertThat(voterParticipationRepository.countByVotingItem(item)).isEqualTo(1);
+        assertThat(voteRepository.countByVotingItem(item)).isEqualTo(1);
 
         // Vote has no voter reference at the type level
-        List<Vote> votes = voteRepository.findAll();
+        List<Vote> votes = voteRepository.findByVotingItem(item);
         assertThat(votes).hasSize(1);
         Vote vote = votes.get(0);
 
@@ -192,12 +195,12 @@ class VotingFlowIntegrationTest {
         // Add POSITION item
         VotingItem positionItem = votingService.addVotingItem(
                 gathering.getId(), VotingItemType.POSITION, "Elect Secretary",
-                null, null, null, false);
+                null, null, null, null, false);
 
         // Add 3 candidates
-        VotingOption alice = votingService.addOption(positionItem.getId(), "Alice Smith", false);
-        VotingOption bob   = votingService.addOption(positionItem.getId(), "Bob Jones", false);
-        VotingOption carol = votingService.addOption(positionItem.getId(), "Carol Díaz", false);
+        VotingOption alice = votingService.addOption(positionItem.getId(), "Alice Smith", false, null);
+        VotingOption bob   = votingService.addOption(positionItem.getId(), "Bob Jones", false, null);
+        VotingOption carol = votingService.addOption(positionItem.getId(), "Carol Díaz", false, null);
 
         // Open voting
         votingService.openVotingItem(positionItem.getId());
@@ -240,10 +243,10 @@ class VotingFlowIntegrationTest {
 
         VotingItem positionItem = votingService.addVotingItem(
                 gathering.getId(), VotingItemType.POSITION, "Elect President",
-                null, null, null, false);
+                null, null, null, null, false);
 
-        VotingOption candidate1 = votingService.addOption(positionItem.getId(), "Candidate One", false);
-        VotingOption candidate2 = votingService.addOption(positionItem.getId(), "Candidate Two", false);
+        VotingOption candidate1 = votingService.addOption(positionItem.getId(), "Candidate One", false, null);
+        VotingOption candidate2 = votingService.addOption(positionItem.getId(), "Candidate Two", false, null);
 
         votingService.openVotingItem(positionItem.getId());
 
@@ -289,9 +292,9 @@ class VotingFlowIntegrationTest {
         // Add a voting item (no quorum check here)
         VotingItem item = votingService.addVotingItem(
                 gathering.getId(), VotingItemType.RESOLUTION, "Emergency Resolution",
-                null, 50, ApprovalDenominator.VOTES_CAST, false);
-        votingService.addOption(item.getId(), "Sí", true);
-        votingService.addOption(item.getId(), "No", false);
+                null, 50, ApprovalDenominator.VOTES_CAST, TieBehavior.STRICT_MAJORITY, false);
+        votingService.addOption(item.getId(), "Sí", true, null);
+        votingService.addOption(item.getId(), "No", false, null);
 
         // Attempt to open → should fail with QuorumNotMetException
         assertThatThrownBy(() -> votingService.openVotingItem(item.getId()))
@@ -332,13 +335,13 @@ class VotingFlowIntegrationTest {
         }
         gatheringService.openSession(gathering.getId());
 
-        // RESOLUTION with 75% threshold over MEMBERS_PRESENT
+        // RESOLUTION with 74% threshold over MEMBERS_PRESENT
         VotingItem resolution = votingService.addVotingItem(
                 gathering.getId(), VotingItemType.RESOLUTION, "Special Resolution",
-                null, 75, ApprovalDenominator.MEMBERS_PRESENT, false);
+                null, 74, ApprovalDenominator.MEMBERS_PRESENT, TieBehavior.STRICT_MAJORITY, false);
 
-        VotingOption si = votingService.addOption(resolution.getId(), "Sí", true);
-        VotingOption no = votingService.addOption(resolution.getId(), "No", false);
+        VotingOption si = votingService.addOption(resolution.getId(), "Sí", true, null);
+        VotingOption no = votingService.addOption(resolution.getId(), "No", false, null);
 
         votingService.openVotingItem(resolution.getId());
 
@@ -350,7 +353,222 @@ class VotingFlowIntegrationTest {
         votingService.closeVotingItem(resolution.getId());
 
         VotingResult result = votingService.getResults(resolution.getId());
-        assertThat(result.passed()).isTrue(); // 3/4 = 75.0 >= 75
+        assertThat(result.passed()).isTrue(); // 3/4 = 75.0 > 74
+    }
+
+    @Test
+    void projector_showsMostRecentlyClosedItem_byTime_notSequence() {
+        Gathering gathering = gatheringService.createGathering(
+                "Ordering Test", LocalDate.now(), "Hall E", 50);
+
+        List<GatheringVoter> voters = gatheringService.importVoters(gathering.getId(), List.of(
+                new VoterImportDto("Voter1", "555-6001"),
+                new VoterImportDto("Voter2", "555-6002")
+        ));
+        gatheringService.advanceToCheckIn(gathering.getId());
+        voterService.checkIn(voters.get(0).getToken());
+        voterService.checkIn(voters.get(1).getToken());
+        gatheringService.openSession(gathering.getId());
+
+        // itemA gets sequence 1, itemB gets sequence 2
+        VotingItem itemA = votingService.addVotingItem(gathering.getId(), VotingItemType.RESOLUTION,
+                "Item A", null, 50, ApprovalDenominator.VOTES_CAST, TieBehavior.STRICT_MAJORITY, false);
+        VotingItem itemB = votingService.addVotingItem(gathering.getId(), VotingItemType.RESOLUTION,
+                "Item B", null, 50, ApprovalDenominator.VOTES_CAST, TieBehavior.STRICT_MAJORITY, false);
+
+        VotingOption siA = votingService.addOption(itemA.getId(), "Sí", true, null);
+        votingService.addOption(itemA.getId(), "No", false, null);
+        VotingOption siB = votingService.addOption(itemB.getId(), "Sí", true, null);
+        votingService.addOption(itemB.getId(), "No", false, null);
+
+        // Close itemB (higher sequence) first
+        votingService.openVotingItem(itemB.getId());
+        votingService.submitVote(voters.get(0).getToken(), siB.getId());
+        votingService.closeVotingItem(itemB.getId());
+
+        // Close itemA (lower sequence) second — it was closed more recently
+        votingService.openVotingItem(itemA.getId());
+        votingService.submitVote(voters.get(1).getToken(), siA.getId());
+        votingService.closeVotingItem(itemA.getId());
+
+        // getLastClosedResult should return itemA (most recently closed, even though lower sequence)
+        VotingResult lastClosed = votingService.getLastClosedResult(gathering.getId()).orElseThrow();
+        assertThat(lastClosed.itemId()).isEqualTo(itemA.getId());
+        assertThat(lastClosed.title()).isEqualTo("Item A");
+    }
+
+    @Test
+    void pinProjectorResult_isCleared_whenNewItemCloses() {
+        Gathering gathering = gatheringService.createGathering(
+                "Pin Clear Test", LocalDate.now(), "Hall F", 50);
+
+        GatheringVoter voter = gatheringService.addVoter(gathering.getId(), "Voter", "555-7001");
+        gatheringService.advanceToCheckIn(gathering.getId());
+        voterService.checkIn(voter.getToken());
+        gatheringService.openSession(gathering.getId());
+
+        VotingItem item1 = votingService.addVotingItem(gathering.getId(), VotingItemType.RESOLUTION,
+                "First Item", null, 50, ApprovalDenominator.VOTES_CAST, TieBehavior.STRICT_MAJORITY, false);
+        VotingItem item2 = votingService.addVotingItem(gathering.getId(), VotingItemType.RESOLUTION,
+                "Second Item", null, 50, ApprovalDenominator.VOTES_CAST, TieBehavior.STRICT_MAJORITY, false);
+
+        VotingOption si1 = votingService.addOption(item1.getId(), "Sí", true, null);
+        votingService.addOption(item1.getId(), "No", false, null);
+        VotingOption si2 = votingService.addOption(item2.getId(), "Sí", true, null);
+        votingService.addOption(item2.getId(), "No", false, null);
+
+        // Close item1 and pin it
+        votingService.openVotingItem(item1.getId());
+        votingService.submitVote(voter.getToken(), si1.getId());
+        votingService.closeVotingItem(item1.getId());
+        votingService.pinProjectorResult(gathering.getId(), item1.getId());
+
+        assertThat(votingService.getPinnedResult(gathering.getId())).isPresent();
+        assertThat(votingService.getPinnedResult(gathering.getId()).get().itemId()).isEqualTo(item1.getId());
+
+        // Close item2 — this should clear the pin
+        votingService.openVotingItem(item2.getId());
+        votingService.submitVote(voter.getToken(), si2.getId());
+        votingService.closeVotingItem(item2.getId());
+
+        assertThat(votingService.getPinnedResult(gathering.getId())).isEmpty();
+        assertThat(votingService.getLastClosedResult(gathering.getId()).orElseThrow().itemId())
+                .isEqualTo(item2.getId());
+    }
+
+    @Test
+    void optionColor_persistedInVotingResults() {
+        Gathering gathering = gatheringService.createGathering(
+                "Color Test", LocalDate.now(), "Hall G", 50);
+
+        GatheringVoter voter = gatheringService.addVoter(gathering.getId(), "Voter", "555-8001");
+        gatheringService.advanceToCheckIn(gathering.getId());
+        voterService.checkIn(voter.getToken());
+        gatheringService.openSession(gathering.getId());
+
+        VotingItem item = votingService.addVotingItem(gathering.getId(), VotingItemType.RESOLUTION,
+                "Color Resolution", null, 50, ApprovalDenominator.VOTES_CAST, TieBehavior.STRICT_MAJORITY, false);
+
+        VotingOption si = votingService.addOption(item.getId(), "Sí", true, "green");
+        votingService.addOption(item.getId(), "No", false, "red");
+
+        votingService.openVotingItem(item.getId());
+        votingService.submitVote(voter.getToken(), si.getId());
+        votingService.closeVotingItem(item.getId());
+
+        VotingResult result = votingService.getResults(item.getId());
+
+        assertThat(result.optionCounts().stream()
+                .filter(c -> c.label().equals("Sí"))
+                .findFirst().orElseThrow().color()).isEqualTo("green");
+        assertThat(result.optionCounts().stream()
+                .filter(c -> c.label().equals("No"))
+                .findFirst().orElseThrow().color()).isEqualTo("red");
+    }
+
+    @Test
+    void bodyText_includedInVotingResult() {
+        Gathering gathering = gatheringService.createGathering(
+                "BodyText Test", LocalDate.now(), "Hall H", 50);
+
+        GatheringVoter voter = gatheringService.addVoter(gathering.getId(), "Voter", "555-9001");
+        gatheringService.advanceToCheckIn(gathering.getId());
+        voterService.checkIn(voter.getToken());
+        gatheringService.openSession(gathering.getId());
+
+        VotingItem item = votingService.addVotingItem(gathering.getId(), VotingItemType.RESOLUTION,
+                "Motion Title", "This is the motion body text.",
+                50, ApprovalDenominator.VOTES_CAST, TieBehavior.STRICT_MAJORITY, false);
+
+        VotingOption si = votingService.addOption(item.getId(), "Sí", true, null);
+        votingService.addOption(item.getId(), "No", false, null);
+
+        votingService.openVotingItem(item.getId());
+        votingService.submitVote(voter.getToken(), si.getId());
+        votingService.closeVotingItem(item.getId());
+
+        VotingResult result = votingService.getResults(item.getId());
+
+        assertThat(result.title()).isEqualTo("Motion Title");
+        assertThat(result.bodyText()).isEqualTo("This is the motion body text.");
+    }
+
+    @Test
+    void tieBehavior_strictMajority_tieDoesNotPass() {
+        Gathering gathering = gatheringService.createGathering(
+                "Strict Majority Test", LocalDate.now(), "Hall I", 50);
+
+        List<GatheringVoter> voters = gatheringService.importVoters(gathering.getId(), List.of(
+                new VoterImportDto("Voter1", "555-1101"),
+                new VoterImportDto("Voter2", "555-1102")
+        ));
+        gatheringService.advanceToCheckIn(gathering.getId());
+        voterService.checkIn(voters.get(0).getToken());
+        voterService.checkIn(voters.get(1).getToken());
+        gatheringService.openSession(gathering.getId());
+
+        // 50% threshold, STRICT_MAJORITY: exactly 50% should NOT pass
+        VotingItem item = votingService.addVotingItem(gathering.getId(), VotingItemType.RESOLUTION,
+                "Strict Majority Resolution", null,
+                50, ApprovalDenominator.VOTES_CAST, TieBehavior.STRICT_MAJORITY, false);
+
+        VotingOption si = votingService.addOption(item.getId(), "Sí", true, null);
+        VotingOption no = votingService.addOption(item.getId(), "No", false, null);
+
+        votingService.openVotingItem(item.getId());
+        // 1 vote for "Sí", 1 vote for "No" → 1/2 = 50% exactly
+        votingService.submitVote(voters.get(0).getToken(), si.getId());
+        votingService.submitVote(voters.get(1).getToken(), no.getId());
+        votingService.closeVotingItem(item.getId());
+
+        VotingResult result = votingService.getResults(item.getId());
+
+        assertThat(result.totalVotesCast()).isEqualTo(2);
+        assertThat(result.passed()).isFalse(); // 50% == threshold but STRICT_MAJORITY requires > 50%
+    }
+
+    @Test
+    void threeOptionResolution_optionCountsCorrect() {
+        Gathering gathering = gatheringService.createGathering(
+                "Three Option Test", LocalDate.now(), "Hall J", 50);
+
+        List<GatheringVoter> voters = gatheringService.importVoters(gathering.getId(), List.of(
+                new VoterImportDto("Voter1", "555-1201"),
+                new VoterImportDto("Voter2", "555-1202"),
+                new VoterImportDto("Voter3", "555-1203")
+        ));
+        gatheringService.advanceToCheckIn(gathering.getId());
+        for (GatheringVoter v : voters) {
+            voterService.checkIn(v.getToken());
+        }
+        gatheringService.openSession(gathering.getId());
+
+        VotingItem item = votingService.addVotingItem(gathering.getId(), VotingItemType.RESOLUTION,
+                "Three Option Resolution", null,
+                50, ApprovalDenominator.VOTES_CAST, TieBehavior.STRICT_MAJORITY, false);
+
+        VotingOption optA = votingService.addOption(item.getId(), "Option A", true, null);
+        VotingOption optB = votingService.addOption(item.getId(), "Option B", false, null);
+        VotingOption optC = votingService.addOption(item.getId(), "Option C", false, null);
+
+        votingService.openVotingItem(item.getId());
+        // 2 votes for C, 1 for A
+        votingService.submitVote(voters.get(0).getToken(), optC.getId());
+        votingService.submitVote(voters.get(1).getToken(), optC.getId());
+        votingService.submitVote(voters.get(2).getToken(), optA.getId());
+        votingService.closeVotingItem(item.getId());
+
+        VotingResult result = votingService.getResults(item.getId());
+
+        assertThat(result.totalVotesCast()).isEqualTo(3);
+        assertThat(result.optionCounts().stream()
+                .filter(c -> c.label().equals("Option C"))
+                .findFirst().orElseThrow().voteCount()).isEqualTo(2);
+        assertThat(result.optionCounts().stream()
+                .filter(c -> c.label().equals("Option A"))
+                .findFirst().orElseThrow().voteCount()).isEqualTo(1);
+        // Option A (affirmative) gets 1/3 = 33% < 50% → resolution fails
+        assertThat(result.passed()).isFalse();
     }
 
     @Test

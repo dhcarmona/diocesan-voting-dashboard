@@ -4,5 +4,6 @@ import jakarta.validation.constraints.NotBlank;
 
 public record AddOptionRequest(
         @NotBlank String label,
-        boolean isAffirmative
+        boolean isAffirmative,
+        String color
 ) {}

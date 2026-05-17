@@ -1,5 +1,6 @@
 package org.iecr.voting.dto;
 
+import org.iecr.voting.enums.TieBehavior;
 import org.iecr.voting.enums.VotingItemStatus;
 import org.iecr.voting.enums.VotingItemType;
 
@@ -19,6 +20,7 @@ public record VotingResult(
         Long itemId,
         VotingItemType type,
         String title,
+        String bodyText,
         VotingItemStatus status,
         List<OptionCount> optionCounts,
         int totalVotesCast,
@@ -26,6 +28,7 @@ public record VotingResult(
         Boolean passed,
         Long winnerOptionId,
         boolean hasTie,
-        Long declaredWinnerId
+        Long declaredWinnerId,
+        TieBehavior tieBehavior
 ) {
 }

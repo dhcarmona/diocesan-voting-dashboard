@@ -4,5 +4,6 @@ public record ProjectorStateResponse(
         GatheringResponse gathering,
         QuorumStatus quorumStatus,
         VotingItemResponse currentOpenItem,
-        VotingResult lastClosedResult
+        VotingResult lastClosedResult,
+        java.util.List<VotingResult> closedResults
 ) {}

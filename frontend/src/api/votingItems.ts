@@ -34,3 +34,16 @@ export async function updateVotingItem(gatheringId: number, itemId: number, data
 export async function deleteVotingItem(gatheringId: number, itemId: number) {
   await client.delete(`/gatherings/${gatheringId}/items/${itemId}`);
 }
+
+export async function pinProjectorResult(gatheringId: number, itemId: number) {
+  await client.post(`/gatherings/${gatheringId}/projector/pin/${itemId}`);
+}
+
+export async function restartVotingItem(gatheringId: number, itemId: number) {
+  const res = await client.post<VotingItem>(`/gatherings/${gatheringId}/items/${itemId}/restart`);
+  return res.data;
+}
+
+export async function declareResolutionResult(gatheringId: number, itemId: number, optionId: number) {
+  await client.post(`/gatherings/${gatheringId}/items/${itemId}/declare-winner`, { optionId });
+}

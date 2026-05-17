@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.iecr.voting.enums.ApprovalDenominator;
+import org.iecr.voting.enums.TieBehavior;
 import org.iecr.voting.enums.VotingItemStatus;
 import org.iecr.voting.enums.VotingItemType;
 
@@ -54,6 +55,11 @@ public class VotingItem {
     /** Defines the denominator used when evaluating the approval threshold. */
     @Enumerated(EnumType.STRING)
     private ApprovalDenominator approvalDenominator;
+
+    /** How a tie at the approval threshold is resolved. Defaults to STRICT_MAJORITY. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, columnDefinition = "VARCHAR(50) DEFAULT 'STRICT_MAJORITY'")
+    private TieBehavior tieBehavior = TieBehavior.STRICT_MAJORITY;
 
     // --- Position-only fields ---
 
@@ -106,6 +112,9 @@ public class VotingItem {
 
     public ApprovalDenominator getApprovalDenominator() { return approvalDenominator; }
     public void setApprovalDenominator(ApprovalDenominator approvalDenominator) { this.approvalDenominator = approvalDenominator; }
+
+    public TieBehavior getTieBehavior() { return tieBehavior; }
+    public void setTieBehavior(TieBehavior tieBehavior) { this.tieBehavior = tieBehavior; }
 
     public VotingOption getDeclaredWinner() { return declaredWinner; }
     public void setDeclaredWinner(VotingOption declaredWinner) { this.declaredWinner = declaredWinner; }

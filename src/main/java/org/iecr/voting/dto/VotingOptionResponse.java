@@ -6,14 +6,16 @@ public record VotingOptionResponse(
         Long id,
         String label,
         Integer sequence,
-        boolean isAffirmative
+        boolean isAffirmative,
+        String color
 ) {
     public static VotingOptionResponse from(VotingOption o) {
         return new VotingOptionResponse(
                 o.getId(),
                 o.getLabel(),
                 o.getSequence(),
-                o.isAffirmative()
+                o.isAffirmative(),
+                o.getColor()
         );
     }
 }

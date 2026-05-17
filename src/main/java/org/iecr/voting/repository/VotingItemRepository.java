@@ -14,7 +14,7 @@ public interface VotingItemRepository extends JpaRepository<VotingItem, Long> {
 
     Optional<VotingItem> findByGatheringAndStatus(Gathering gathering, VotingItemStatus status);
 
-    Optional<VotingItem> findTopByGatheringAndStatusOrderBySequenceDesc(Gathering gathering, VotingItemStatus status);
+    Optional<VotingItem> findTopByGatheringAndStatusOrderByClosedAtDesc(Gathering gathering, VotingItemStatus status);
 
     boolean existsByGatheringAndStatus(Gathering gathering, VotingItemStatus status);
 }

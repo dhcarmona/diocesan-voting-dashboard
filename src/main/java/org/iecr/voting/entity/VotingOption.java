@@ -29,6 +29,9 @@ public class VotingOption {
     @Column(name = "is_affirmative", nullable = false)
     private boolean isAffirmative = false;
 
+    @Column(nullable = true)
+    private String color;
+
     public Long getId() { return id; }
 
     public VotingItem getVotingItem() { return votingItem; }
@@ -42,4 +45,7 @@ public class VotingOption {
 
     public boolean isAffirmative() { return isAffirmative; }
     public void setAffirmative(boolean affirmative) { isAffirmative = affirmative; }
+
+    public String getColor() { return color; }
+    public void setColor(String color) { this.color = color; }
 }

@@ -8,5 +8,6 @@ public enum GatheringEventType {
     SESSION_CLOSED,
     ITEM_OPENED,
     ITEM_CLOSED,
-    VOTE_RECEIVED
+    VOTE_RECEIVED,
+    RESULT_PINNED
 }

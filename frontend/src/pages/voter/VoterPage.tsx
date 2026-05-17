@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from '@/components/ui/use-toast';
 import { CheckCircle, Clock } from 'lucide-react';
+import { getColor, getDefaultColor } from '@/lib/optionColors';
 import axios from 'axios';
 
 type VoterState = 'LOADING' | 'WAITING' | 'VOTING' | 'VOTED' | 'ERROR';
@@ -147,7 +148,10 @@ export function VoterPage() {
               <div>
                 <h2 className="font-semibold text-lg">{currentItem.title}</h2>
                 {currentItem.bodyText && (
-                  <p className="text-sm text-muted-foreground mt-1">{currentItem.bodyText}</p>
+                  <div className="mt-1">
+                    <p className="text-sm text-muted-foreground line-clamp-2">{currentItem.bodyText}</p>
+                    <p className="text-xs text-muted-foreground/70 italic mt-0.5">Ver texto completo en la pantalla del proyector.</p>
+                  </div>
                 )}
               </div>
 
@@ -158,19 +162,24 @@ export function VoterPage() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {currentItem.options.map((opt) => (
-                    <button
-                      key={opt.id}
-                      onClick={() => setSelectedOption(opt.id)}
-                      className={`w-full text-left px-4 py-3 rounded-lg border-2 transition-colors ${
-                        selectedOption === opt.id
-                          ? 'border-primary bg-primary/5 font-medium'
-                          : 'border-muted-foreground/20 hover:border-primary/50'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+                  {currentItem.options.map((opt, i) => {
+                    const colorDef = getColor(opt.color ?? getDefaultColor(currentItem.type, i));
+                    const isSelected = selectedOption === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        onClick={() => setSelectedOption(opt.id)}
+                        className={`w-full text-left px-4 py-3 rounded-lg border-2 transition-colors flex items-center gap-3 ${
+                          isSelected
+                            ? `${colorDef.lightTile} font-medium`
+                            : 'border-muted-foreground/20 hover:border-primary/50'
+                        }`}
+                      >
+                        <span className={`w-3 h-3 rounded-full flex-shrink-0 ${colorDef.swatch}`} />
+                        {opt.label}
+                      </button>
+                    );
+                  })}
                   <Button
                     className="w-full mt-2"
                     disabled={selectedOption === null || submitting}

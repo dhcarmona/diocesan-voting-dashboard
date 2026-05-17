@@ -3,6 +3,7 @@ package org.iecr.voting.dto;
 import org.iecr.voting.entity.VotingItem;
 import org.iecr.voting.entity.VotingOption;
 import org.iecr.voting.enums.ApprovalDenominator;
+import org.iecr.voting.enums.TieBehavior;
 import org.iecr.voting.enums.VotingItemStatus;
 import org.iecr.voting.enums.VotingItemType;
 
@@ -18,6 +19,7 @@ public record VotingItemResponse(
         VotingItemStatus status,
         Integer approvalThresholdPct,
         ApprovalDenominator approvalDenominator,
+        TieBehavior tieBehavior,
         boolean showLiveCounts,
         LocalDateTime openedAt,
         LocalDateTime closedAt,
@@ -36,6 +38,7 @@ public record VotingItemResponse(
                 item.getStatus(),
                 item.getApprovalThresholdPct(),
                 item.getApprovalDenominator(),
+                item.getTieBehavior(),
                 item.isShowLiveCounts(),
                 item.getOpenedAt(),
                 item.getClosedAt(),

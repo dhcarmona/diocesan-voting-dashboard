@@ -126,7 +126,16 @@ public class GatheringController {
             List<VotingOption> options = votingService.getOptionsForItem(item.getId());
             currentOpenItem = VotingItemResponse.from(item, options);
         }
-        VotingResult lastClosedResult = votingService.getLastClosedResult(id).orElse(null);
-        return new ProjectorStateResponse(GatheringResponse.from(gathering), quorum, currentOpenItem, lastClosedResult);
+        VotingResult displayedResult = votingService.getPinnedResult(id)
+                .or(() -> votingService.getLastClosedResult(id))
+                .orElse(null);
+        List<VotingResult> closedResults = votingService.getAllClosedResults(id);
+        return new ProjectorStateResponse(GatheringResponse.from(gathering), quorum, currentOpenItem, displayedResult, closedResults);
+    }
+
+    @PostMapping("/{id}/projector/pin/{itemId}")
+    public ResponseEntity<Void> pinProjectorResult(@PathVariable Long id, @PathVariable Long itemId) {
+        votingService.pinProjectorResult(id, itemId);
+        return ResponseEntity.noContent().build();
     }
 }

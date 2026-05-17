@@ -6,6 +6,7 @@ import org.iecr.voting.dto.VotingResult;
 import org.iecr.voting.entity.*;
 import org.iecr.voting.enums.ApprovalDenominator;
 import org.iecr.voting.enums.GatheringStatus;
+import org.iecr.voting.enums.TieBehavior;
 import org.iecr.voting.enums.VotingItemStatus;
 import org.iecr.voting.enums.VotingItemType;
 import org.iecr.voting.exception.*;
@@ -18,6 +19,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @Transactional
@@ -30,6 +32,9 @@ public class VotingService {
     private final GatheringVoterRepository gatheringVoterRepository;
     private final GatheringRepository gatheringRepository;
     private final VotingEventPublisher eventPublisher;
+
+    /** In-memory: gatheringId → itemId of the result currently pinned on the projector. */
+    private final ConcurrentHashMap<Long, Long> pinnedProjectorItems = new ConcurrentHashMap<>();
 
     public VotingService(VotingItemRepository votingItemRepository,
                          VotingOptionRepository votingOptionRepository,
@@ -49,7 +54,7 @@ public class VotingService {
 
     public VotingItem addVotingItem(Long gatheringId, VotingItemType type, String title, String bodyText,
                                     Integer approvalThresholdPct, ApprovalDenominator approvalDenominator,
-                                    boolean showLiveCounts) {
+                                    TieBehavior tieBehavior, boolean showLiveCounts) {
         Gathering gathering = gatheringRepository.findById(gatheringId)
                 .orElseThrow(() -> new GatheringNotFoundException(gatheringId));
 
@@ -73,6 +78,7 @@ public class VotingService {
         item.setBodyText(bodyText);
         item.setApprovalThresholdPct(approvalThresholdPct);
         item.setApprovalDenominator(approvalDenominator);
+        item.setTieBehavior(type == VotingItemType.RESOLUTION && tieBehavior != null ? tieBehavior : TieBehavior.STRICT_MAJORITY);
         item.setShowLiveCounts(showLiveCounts);
         item.setSequence(nextSequence);
         item.setStatus(VotingItemStatus.PENDING);
@@ -80,7 +86,7 @@ public class VotingService {
         return votingItemRepository.save(item);
     }
 
-    public VotingOption addOption(Long itemId, String label, boolean isAffirmative) {
+    public VotingOption addOption(Long itemId, String label, boolean isAffirmative, String color) {
         VotingItem item = votingItemRepository.findById(itemId)
                 .orElseThrow(() -> new VotingItemNotFoundException(itemId));
 
@@ -95,6 +101,7 @@ public class VotingService {
         option.setLabel(label);
         option.setSequence(nextSequence);
         option.setAffirmative(isAffirmative);
+        option.setColor(color);
 
         return votingOptionRepository.save(option);
     }
@@ -140,9 +147,40 @@ public class VotingService {
         item.setStatus(VotingItemStatus.CLOSED);
         item.setClosedAt(LocalDateTime.now());
         VotingItem saved = votingItemRepository.save(item);
+        // Clear any manual pin so the projector always shows the freshly closed result
+        pinnedProjectorItems.remove(saved.getGathering().getId());
         try {
             VotingResult result = getResults(itemId);
             eventPublisher.publishItemClosed(saved.getGathering().getId(), result);
+        } catch (Exception e) {
+            // ignore
+        }
+        return saved;
+    }
+
+    public VotingItem restartVotingItem(Long itemId) {
+        VotingItem item = votingItemRepository.findById(itemId)
+                .orElseThrow(() -> new VotingItemNotFoundException(itemId));
+        if (item.getStatus() != VotingItemStatus.CLOSED) {
+            throw new InvalidGatheringStateException("Only CLOSED items can be restarted");
+        }
+        Gathering gathering = item.getGathering();
+        if (votingItemRepository.existsByGatheringAndStatus(gathering, VotingItemStatus.OPEN)) {
+            throw new InvalidGatheringStateException("Another voting item is already open");
+        }
+
+        voteRepository.deleteByVotingItem(item);
+        voterParticipationRepository.deleteByVotingItem(item);
+
+        item.setStatus(VotingItemStatus.OPEN);
+        item.setOpenedAt(LocalDateTime.now());
+        item.setClosedAt(null);
+        item.setDeclaredWinner(null);
+        pinnedProjectorItems.remove(gathering.getId(), itemId);
+
+        VotingItem saved = votingItemRepository.save(item);
+        try {
+            eventPublisher.publishItemOpened(saved.getGathering().getId(), saved);
         } catch (Exception e) {
             // ignore
         }
@@ -215,7 +253,7 @@ public class VotingService {
         for (VotingOption opt : options) {
             long count = voteRepository.countByVotingOption(opt);
             double pct = totalVotesCast == 0 ? 0.0 : count * 100.0 / totalVotesCast;
-            optionCounts.add(new OptionCount(opt.getId(), opt.getLabel(), count, pct, opt.isAffirmative()));
+            optionCounts.add(new OptionCount(opt.getId(), opt.getLabel(), count, pct, opt.isAffirmative(), opt.getColor()));
         }
 
         Boolean passed = null;
@@ -235,7 +273,28 @@ public class VotingService {
             if (affirmative == null || denominator == 0) {
                 passed = false;
             } else {
-                passed = (affirmative.voteCount() * 100.0 / denominator) >= item.getApprovalThresholdPct();
+                double affirmativePct = affirmative.voteCount() * 100.0 / denominator;
+                int threshold = item.getApprovalThresholdPct();
+                boolean passedStrict = affirmativePct > threshold;
+                boolean tieAtThreshold = !passedStrict && affirmativePct >= threshold;
+
+                TieBehavior behavior = item.getTieBehavior() != null
+                        ? item.getTieBehavior() : TieBehavior.STRICT_MAJORITY;
+
+                if (tieAtThreshold) {
+                    switch (behavior) {
+                        case STRICT_MAJORITY -> passed = false;
+                        case CHAIR_CASTING_VOTE -> {
+                            hasTie = true;
+                            if (item.getDeclaredWinner() != null) {
+                                passed = item.getDeclaredWinner().isAffirmative();
+                            }
+                        }
+                        default -> hasTie = true; // FORCE_REVOTE, TABLE_MOTION: passed stays null
+                    }
+                } else {
+                    passed = passedStrict || affirmativePct > threshold;
+                }
             }
 
         } else if (item.getType() == VotingItemType.POSITION) {
@@ -263,6 +322,7 @@ public class VotingService {
                 item.getId(),
                 item.getType(),
                 item.getTitle(),
+                item.getBodyText(),
                 item.getStatus(),
                 optionCounts,
                 (int) totalVotesCast,
@@ -270,7 +330,8 @@ public class VotingService {
                 passed,
                 winnerOptionId,
                 hasTie,
-                declaredWinnerId
+                declaredWinnerId,
+                item.getTieBehavior()
         );
     }
 
@@ -278,9 +339,14 @@ public class VotingService {
         VotingItem item = votingItemRepository.findById(itemId)
                 .orElseThrow(() -> new VotingItemNotFoundException(itemId));
 
-        if (item.getStatus() != VotingItemStatus.CLOSED || item.getType() != VotingItemType.POSITION) {
+        if (item.getStatus() != VotingItemStatus.CLOSED) {
+            throw new InvalidGatheringStateException("declareTieWinner requires a CLOSED voting item");
+        }
+        boolean isResolutionWithChairVote = item.getType() == VotingItemType.RESOLUTION
+                && item.getTieBehavior() == TieBehavior.CHAIR_CASTING_VOTE;
+        if (item.getType() != VotingItemType.POSITION && !isResolutionWithChairVote) {
             throw new InvalidGatheringStateException(
-                    "declareTieWinner requires a CLOSED POSITION voting item");
+                    "declareTieWinner requires a POSITION item or a RESOLUTION with CHAIR_CASTING_VOTE tie behavior");
         }
 
         VotingOption option = votingOptionRepository.findById(optionId)
@@ -293,6 +359,12 @@ public class VotingService {
 
         item.setDeclaredWinner(option);
         votingItemRepository.save(item);
+        try {
+            VotingResult result = getResults(itemId);
+            eventPublisher.publishItemClosed(item.getGathering().getId(), result);
+        } catch (Exception e) {
+            // ignore
+        }
     }
 
     @Transactional(readOnly = true)
@@ -314,8 +386,35 @@ public class VotingService {
         Gathering gathering = gatheringRepository.findById(gatheringId)
                 .orElseThrow(() -> new GatheringNotFoundException(gatheringId));
         return votingItemRepository
-                .findTopByGatheringAndStatusOrderBySequenceDesc(gathering, VotingItemStatus.CLOSED)
+                .findTopByGatheringAndStatusOrderByClosedAtDesc(gathering, VotingItemStatus.CLOSED)
                 .map(item -> getResults(item.getId()));
+    }
+
+    public void pinProjectorResult(Long gatheringId, Long itemId) {
+        VotingItem item = votingItemRepository.findById(itemId)
+                .orElseThrow(() -> new VotingItemNotFoundException(itemId));
+        if (item.getStatus() != VotingItemStatus.CLOSED) {
+            throw new InvalidGatheringStateException("Only CLOSED items can be pinned to the projector");
+        }
+        pinnedProjectorItems.put(gatheringId, itemId);
+        eventPublisher.publishResultPinned(gatheringId, itemId);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<VotingResult> getPinnedResult(Long gatheringId) {
+        Long itemId = pinnedProjectorItems.get(gatheringId);
+        if (itemId == null) return Optional.empty();
+        return Optional.of(getResults(itemId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<VotingResult> getAllClosedResults(Long gatheringId) {
+        Gathering gathering = gatheringRepository.findById(gatheringId)
+                .orElseThrow(() -> new GatheringNotFoundException(gatheringId));
+        return votingItemRepository.findByGatheringOrderBySequenceAsc(gathering).stream()
+                .filter(item -> item.getStatus() == VotingItemStatus.CLOSED)
+                .map(item -> getResults(item.getId()))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -327,7 +426,7 @@ public class VotingService {
 
     public VotingItem updateVotingItem(Long itemId, VotingItemType type, String title, String bodyText,
                                         Integer approvalThresholdPct, ApprovalDenominator approvalDenominator,
-                                        List<AddOptionRequest> options) {
+                                        TieBehavior tieBehavior, List<AddOptionRequest> options) {
         VotingItem item = votingItemRepository.findById(itemId)
                 .orElseThrow(() -> new VotingItemNotFoundException(itemId));
         if (item.getStatus() != VotingItemStatus.PENDING) {
@@ -339,9 +438,11 @@ public class VotingService {
         if (type == VotingItemType.POSITION) {
             item.setApprovalThresholdPct(null);
             item.setApprovalDenominator(null);
+            item.setTieBehavior(TieBehavior.STRICT_MAJORITY);
         } else {
             item.setApprovalThresholdPct(approvalThresholdPct);
             item.setApprovalDenominator(approvalDenominator);
+            item.setTieBehavior(tieBehavior != null ? tieBehavior : TieBehavior.STRICT_MAJORITY);
         }
         List<VotingOption> existingOptions = votingOptionRepository.findByVotingItemOrderBySequenceAsc(item);
         votingOptionRepository.deleteAll(existingOptions);
@@ -352,6 +453,7 @@ public class VotingService {
             option.setLabel(opt.label());
             option.setSequence(seq++);
             option.setAffirmative(opt.isAffirmative());
+            option.setColor(opt.color());
             votingOptionRepository.save(option);
         }
         return votingItemRepository.save(item);

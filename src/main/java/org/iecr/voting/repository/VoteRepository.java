@@ -10,4 +10,8 @@ public interface VoteRepository extends JpaRepository<Vote, Long> {
     long countByVotingOption(VotingOption option);
 
     long countByVotingItem(VotingItem item);
+
+    java.util.List<Vote> findByVotingItem(VotingItem item);
+
+    void deleteByVotingItem(VotingItem item);
 }

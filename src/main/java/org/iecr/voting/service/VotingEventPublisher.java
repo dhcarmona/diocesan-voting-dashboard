@@ -51,6 +51,10 @@ public class VotingEventPublisher {
         publish(gatheringId, new GatheringEvent(GatheringEventType.SESSION_CLOSED, gatheringId, null));
     }
 
+    public void publishResultPinned(Long gatheringId, Long itemId) {
+        publish(gatheringId, new GatheringEvent(GatheringEventType.RESULT_PINNED, gatheringId, Map.of("itemId", itemId)));
+    }
+
     private void publish(Long gatheringId, GatheringEvent event) {
         try {
             messagingTemplate.convertAndSend("/topic/gathering/" + gatheringId, event);
