@@ -8,6 +8,7 @@ import org.iecr.voting.enums.GatheringStatus;
 import org.iecr.voting.enums.VotingItemStatus;
 import org.iecr.voting.exception.GatheringNotFoundException;
 import org.iecr.voting.exception.InvalidGatheringStateException;
+import org.springframework.web.server.ResponseStatusException;
 import org.iecr.voting.exception.QuorumNotMetException;
 import org.iecr.voting.repository.GatheringRepository;
 import org.iecr.voting.repository.GatheringVoterRepository;
@@ -197,5 +198,131 @@ class GatheringServiceTest {
         gatheringService.closeGathering(1L);
 
         assertThat(g.getStatus()).isEqualTo(GatheringStatus.CLOSED);
+    }
+
+    @Test
+    void listGatherings_returnsAll() {
+        Gathering g1 = gatheringWithStatus(GatheringStatus.SETUP);
+        Gathering g2 = gatheringWithStatus(GatheringStatus.IN_SESSION);
+        when(gatheringRepository.findAllByOrderByDateDesc()).thenReturn(List.of(g1, g2));
+
+        List<Gathering> result = gatheringService.listGatherings();
+
+        assertThat(result).hasSize(2).containsExactly(g1, g2);
+    }
+
+    @Test
+    void advanceToCheckIn_succeedsFromSetup() {
+        Gathering g = gatheringWithStatus(GatheringStatus.SETUP);
+        when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g));
+        when(gatheringRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        gatheringService.advanceToCheckIn(1L);
+
+        assertThat(g.getStatus()).isEqualTo(GatheringStatus.CHECK_IN);
+    }
+
+    @Test
+    void openSession_throwsWhenNotInCheckIn() {
+        Gathering g = gatheringWithStatus(GatheringStatus.SETUP);
+        when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g));
+
+        assertThatThrownBy(() -> gatheringService.openSession(1L))
+                .isInstanceOf(InvalidGatheringStateException.class);
+    }
+
+    @Test
+    void getVoters_returnsListOrderedByName() {
+        Gathering g = gatheringWithStatus(GatheringStatus.IN_SESSION);
+        GatheringVoter v1 = new GatheringVoter();
+        v1.setFullName("Alice");
+        GatheringVoter v2 = new GatheringVoter();
+        v2.setFullName("Bob");
+        when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g));
+        when(gatheringVoterRepository.findByGatheringOrderByFullNameAsc(g)).thenReturn(List.of(v1, v2));
+
+        List<GatheringVoter> result = gatheringService.getVoters(1L);
+
+        assertThat(result).containsExactly(v1, v2);
+    }
+
+    @Test
+    void removeVoter_success() {
+        Gathering g = gatheringWithStatus(GatheringStatus.SETUP);
+        GatheringVoter voter = new GatheringVoter();
+        voter.setGathering(g);
+        try {
+            var f = Gathering.class.getDeclaredField("id");
+            f.setAccessible(true);
+            f.set(g, 1L);
+            var fv = GatheringVoter.class.getDeclaredField("id");
+            fv.setAccessible(true);
+            fv.set(voter, 10L);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+        when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g));
+        when(gatheringVoterRepository.findById(10L)).thenReturn(Optional.of(voter));
+
+        gatheringService.removeVoter(1L, 10L);
+
+        verify(gatheringVoterRepository).delete(voter);
+    }
+
+    @Test
+    void removeVoter_throwsWhenGatheringNotSetup() {
+        Gathering g = gatheringWithStatus(GatheringStatus.IN_SESSION);
+        try {
+            var f = Gathering.class.getDeclaredField("id");
+            f.setAccessible(true);
+            f.set(g, 1L);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+        when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g));
+
+        assertThatThrownBy(() -> gatheringService.removeVoter(1L, 10L))
+                .isInstanceOf(InvalidGatheringStateException.class);
+    }
+
+    @Test
+    void removeVoter_throwsWhenVoterNotFound() {
+        Gathering g = gatheringWithStatus(GatheringStatus.SETUP);
+        try {
+            var f = Gathering.class.getDeclaredField("id");
+            f.setAccessible(true);
+            f.set(g, 1L);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+        when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g));
+        when(gatheringVoterRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> gatheringService.removeVoter(1L, 99L))
+                .isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void removeVoter_throwsWhenVoterBelongsToDifferentGathering() {
+        Gathering g1 = gatheringWithStatus(GatheringStatus.SETUP);
+        Gathering g2 = gatheringWithStatus(GatheringStatus.SETUP);
+        GatheringVoter voter = new GatheringVoter();
+        voter.setGathering(g2);
+        try {
+            var f = Gathering.class.getDeclaredField("id");
+            f.setAccessible(true);
+            f.set(g1, 1L);
+            f.set(g2, 2L);
+            var fv = GatheringVoter.class.getDeclaredField("id");
+            fv.setAccessible(true);
+            fv.set(voter, 10L);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+        when(gatheringRepository.findById(1L)).thenReturn(Optional.of(g1));
+        when(gatheringVoterRepository.findById(10L)).thenReturn(Optional.of(voter));
+
+        assertThatThrownBy(() -> gatheringService.removeVoter(1L, 10L))
+                .isInstanceOf(ResponseStatusException.class);
     }
 }

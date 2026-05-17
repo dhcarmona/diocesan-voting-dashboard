@@ -137,4 +137,30 @@ class VoterServiceTest {
         assertThatThrownBy(() -> voterService.getVoterByToken("bad-token"))
                 .isInstanceOf(VoterNotFoundException.class);
     }
+
+    @Test
+    void checkInByBackupCode_throwsWhenNotFound() {
+        when(gatheringVoterRepository.findByBackupCode("NOCODE")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> voterService.checkInByBackupCode("nocode"))
+                .isInstanceOf(VoterNotFoundException.class);
+    }
+
+    @Test
+    void markDeparted_throwsWhenVoterNotFound() {
+        when(gatheringVoterRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> voterService.markDeparted(99L))
+                .isInstanceOf(VoterNotFoundException.class);
+    }
+
+    @Test
+    void checkIn_alsoThrowsWhenAlreadyCheckedIn_viaBackupCode() {
+        GatheringVoter voter = voterWithCheckedIn(LocalDateTime.now());
+        when(gatheringVoterRepository.findByBackupCode("ABCDEF")).thenReturn(Optional.of(voter));
+
+        assertThatThrownBy(() -> voterService.checkInByBackupCode("abcdef"))
+                .isInstanceOf(VoterAlreadyCheckedInException.class);
+    }
 }
+
