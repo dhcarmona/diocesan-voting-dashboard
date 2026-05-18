@@ -33,6 +33,7 @@ import static org.hamcrest.Matchers.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -97,6 +98,7 @@ class GatheringControllerTest {
         given(gatheringService.createGathering(any(), any(), any(), anyInt())).willReturn(g);
 
         mockMvc.perform(post("/api/gatherings")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Annual Convention\",\"date\":\"2025-06-01\",\"attendanceQuorumPct\":60}"))
                 .andExpect(status().isCreated())
@@ -138,7 +140,8 @@ class GatheringControllerTest {
     void advanceToCheckIn_returns204() throws Exception {
         willDoNothing().given(gatheringService).advanceToCheckIn(1L);
 
-        mockMvc.perform(post("/api/gatherings/1/advance-to-check-in"))
+        mockMvc.perform(post("/api/gatherings/1/advance-to-check-in")
+                        .with(csrf()))
                 .andExpect(status().isNoContent());
     }
 
@@ -146,7 +149,8 @@ class GatheringControllerTest {
     void openSession_returns204() throws Exception {
         willDoNothing().given(gatheringService).openSession(1L);
 
-        mockMvc.perform(post("/api/gatherings/1/open-session"))
+        mockMvc.perform(post("/api/gatherings/1/open-session")
+                        .with(csrf()))
                 .andExpect(status().isNoContent());
     }
 
@@ -154,7 +158,8 @@ class GatheringControllerTest {
     void openSession_returns400WhenQuorumNotMet() throws Exception {
         willThrow(new QuorumNotMetException(3, 10)).given(gatheringService).openSession(1L);
 
-        mockMvc.perform(post("/api/gatherings/1/open-session"))
+        mockMvc.perform(post("/api/gatherings/1/open-session")
+                        .with(csrf()))
                 .andExpect(status().isBadRequest());
     }
 
@@ -174,6 +179,7 @@ class GatheringControllerTest {
         given(gatheringService.addVoter(anyLong(), any(), any())).willReturn(v);
 
         mockMvc.perform(post("/api/gatherings/1/voters")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fullName\":\"Jane Doe\"}"))
                 .andExpect(status().isCreated())
@@ -183,6 +189,7 @@ class GatheringControllerTest {
     @Test
     void addVoter_returns400WhenNameBlank() throws Exception {
         mockMvc.perform(post("/api/gatherings/1/voters")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fullName\":\"\",\"phoneNumber\":\"\"}"))
                 .andExpect(status().isBadRequest());
@@ -196,6 +203,7 @@ class GatheringControllerTest {
         given(gatheringService.importVoters(anyLong(), any())).willReturn(List.of(v1, v2));
 
         mockMvc.perform(post("/api/gatherings/1/voters/import")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"voters\":[{\"fullName\":\"Alice\"},{\"fullName\":\"Bob\"}]}"))
                 .andExpect(status().isOk())
@@ -260,7 +268,8 @@ class GatheringControllerTest {
     void pinProjectorResult_returns204() throws Exception {
         willDoNothing().given(votingService).pinProjectorResult(1L, 5L);
 
-        mockMvc.perform(post("/api/gatherings/1/projector/pin/5"))
+        mockMvc.perform(post("/api/gatherings/1/projector/pin/5")
+                        .with(csrf()))
                 .andExpect(status().isNoContent());
     }
 }

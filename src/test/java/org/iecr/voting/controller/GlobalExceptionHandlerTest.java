@@ -17,6 +17,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.BDDMockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -52,6 +53,7 @@ class GlobalExceptionHandlerTest {
                 .given(votingService).submitVote("tok", 1L);
 
         mockMvc.perform(post("/api/vote/submit")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"token\":\"tok\",\"optionId\":1}"))
                 .andExpect(status().isConflict());
@@ -62,13 +64,15 @@ class GlobalExceptionHandlerTest {
         willThrow(new InvalidGatheringStateException("not ready"))
                 .given(gatheringService).openSession(1L);
 
-        mockMvc.perform(post("/api/gatherings/1/open-session"))
+        mockMvc.perform(post("/api/gatherings/1/open-session")
+                        .with(csrf()))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void badRequest_returns400_forValidationFailure() throws Exception {
         mockMvc.perform(post("/api/gatherings")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest());

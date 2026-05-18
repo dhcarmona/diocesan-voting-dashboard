@@ -1,6 +1,7 @@
 package org.iecr.voting.config;
 
 import jakarta.servlet.FilterChain;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.AfterEach;
@@ -26,7 +27,7 @@ class AdminSessionAuthFilterTest {
     void doFilter_setsAuthentication_whenTokenIsValid() throws Exception {
         AdminSessionAuthFilter.addToken("valid-token");
         MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader("X-Admin-Token", "valid-token");
+        request.setCookies(new Cookie("admin_session", "valid-token"));
         MockHttpServletResponse response = new MockHttpServletResponse();
         FilterChain chain = mock(FilterChain.class);
 

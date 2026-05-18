@@ -28,7 +28,10 @@ public class LocalhostOnlyFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String path = request.getRequestURI();
-        if (path.startsWith("/api/gatherings") && !isProjectorEndpoint(request)) {
+        boolean isAdminRoute = path.startsWith("/api/admin");
+        boolean isGatheringsRoute = path.startsWith("/api/gatherings") && !isProjectorEndpoint(request);
+
+        if (isAdminRoute || isGatheringsRoute) {
             String remoteAddr = request.getRemoteAddr();
             log.trace("[LocalhostFilter] {} {} | remoteAddr={}", request.getMethod(), path, remoteAddr);
             if (!isLoopback(remoteAddr)) {

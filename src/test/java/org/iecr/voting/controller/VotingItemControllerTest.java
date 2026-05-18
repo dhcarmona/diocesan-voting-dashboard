@@ -28,6 +28,7 @@ import java.util.List;
 import static org.hamcrest.Matchers.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.BDDMockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -108,6 +109,7 @@ class VotingItemControllerTest {
         given(votingService.addOption(eq(10L), eq("No"), eq(false), any())).willReturn(opt2);
 
         mockMvc.perform(post("/api/gatherings/1/items")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"type\":\"RESOLUTION\",\"title\":\"Test Resolution\"," +
                                 "\"approvalThresholdPct\":50,\"approvalDenominator\":\"VOTES_CAST\"," +
@@ -119,6 +121,7 @@ class VotingItemControllerTest {
     @Test
     void createVotingItem_returns400WhenTypeNull() throws Exception {
         mockMvc.perform(post("/api/gatherings/1/items")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Test\"}"))
                 .andExpect(status().isBadRequest());
@@ -146,7 +149,8 @@ class VotingItemControllerTest {
         given(votingService.openVotingItem(5L)).willReturn(item);
         given(votingService.getOptionsForItem(5L)).willReturn(List.of());
 
-        mockMvc.perform(post("/api/gatherings/1/items/5/open"))
+        mockMvc.perform(post("/api/gatherings/1/items/5/open")
+                        .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("OPEN"));
     }
@@ -159,7 +163,8 @@ class VotingItemControllerTest {
         given(votingService.closeVotingItem(5L)).willReturn(item);
         given(votingService.getOptionsForItem(5L)).willReturn(List.of());
 
-        mockMvc.perform(post("/api/gatherings/1/items/5/close"))
+        mockMvc.perform(post("/api/gatherings/1/items/5/close")
+                        .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CLOSED"));
     }
@@ -183,6 +188,7 @@ class VotingItemControllerTest {
         willDoNothing().given(votingService).declareTieWinner(5L, 2L);
 
         mockMvc.perform(post("/api/gatherings/1/items/5/declare-winner")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"optionId\":2}"))
                 .andExpect(status().isNoContent());
@@ -193,7 +199,8 @@ class VotingItemControllerTest {
         given(votingService.openVotingItem(5L))
                 .willThrow(new InvalidGatheringStateException("Another voting item is already open"));
 
-        mockMvc.perform(post("/api/gatherings/1/items/5/open"))
+        mockMvc.perform(post("/api/gatherings/1/items/5/open")
+                        .with(csrf()))
                 .andExpect(status().isBadRequest());
     }
 }

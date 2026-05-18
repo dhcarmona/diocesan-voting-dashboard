@@ -12,12 +12,16 @@ export async function checkInWithCode(backupCode: string) {
 }
 
 export async function getVoterMe(token: string) {
-  const res = await client.get<VoterSummaryResponse>('/vote/me', { params: { token } });
+  const res = await client.get<VoterSummaryResponse>('/vote/me', {
+    headers: { 'X-Voter-Token': token },
+  });
   return res.data;
 }
 
 export async function getCurrentItem(token: string): Promise<VotingItem | null> {
-  const r = await client.get('/vote/current-item', { params: { token } });
+  const r = await client.get('/vote/current-item', {
+    headers: { 'X-Voter-Token': token },
+  });
   if (r.status === 204 || !r.data) return null;
   return r.data as VotingItem;
 }

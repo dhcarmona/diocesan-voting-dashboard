@@ -44,13 +44,13 @@ public class VoteController {
     }
 
     @GetMapping("/me")
-    public VoterSummaryResponse getMe(@RequestParam String token) {
+    public VoterSummaryResponse getMe(@RequestHeader("X-Voter-Token") String token) {
         GatheringVoter voter = voterService.getVoterByToken(token);
         return VoterSummaryResponse.from(voter);
     }
 
     @GetMapping("/current-item")
-    public ResponseEntity<VotingItemResponse> getCurrentItem(@RequestParam String token) {
+    public ResponseEntity<VotingItemResponse> getCurrentItem(@RequestHeader("X-Voter-Token") String token) {
         GatheringVoter voter = voterService.getVoterByToken(token);
         Long gatheringId = voter.getGathering().getId();
         Optional<VotingItem> openItem = votingService.getCurrentOpenItem(gatheringId);

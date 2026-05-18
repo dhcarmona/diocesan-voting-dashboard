@@ -183,7 +183,7 @@ class VoteControllerTest {
         GatheringVoter voter = buildVoter(1L, g, "Alice Smith", true);
         given(voterService.getVoterByToken("abc")).willReturn(voter);
 
-        mockMvc.perform(get("/api/vote/me").param("token", "abc"))
+        mockMvc.perform(get("/api/vote/me").header("X-Voter-Token", "abc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.fullName").value("Alice Smith"));
     }
@@ -198,7 +198,7 @@ class VoteControllerTest {
         given(votingService.getCurrentOpenItem(1L)).willReturn(Optional.of(item));
         given(votingService.getOptionsForItem(5L)).willReturn(List.of());
 
-        mockMvc.perform(get("/api/vote/current-item").param("token", "abc"))
+        mockMvc.perform(get("/api/vote/current-item").header("X-Voter-Token", "abc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(5));
     }
@@ -211,7 +211,7 @@ class VoteControllerTest {
         given(voterService.getVoterByToken("abc")).willReturn(voter);
         given(votingService.getCurrentOpenItem(1L)).willReturn(Optional.empty());
 
-        mockMvc.perform(get("/api/vote/current-item").param("token", "abc"))
+        mockMvc.perform(get("/api/vote/current-item").header("X-Voter-Token", "abc"))
                 .andExpect(status().isNoContent());
     }
 }

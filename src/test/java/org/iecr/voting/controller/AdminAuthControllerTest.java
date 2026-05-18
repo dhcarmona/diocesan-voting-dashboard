@@ -15,15 +15,18 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
+import jakarta.servlet.http.Cookie;
 import java.util.List;
 
 import static org.mockito.BDDMockito.given;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import org.springframework.security.test.context.support.WithMockUser;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest({AdminAuthController.class, GatheringController.class})
 @Import(SecurityConfig.class)
-@TestPropertySource(properties = "admin.password=admin")
+@TestPropertySource(properties = "admin.password=TestAdminPassword1234")
 class AdminAuthControllerTest {
 
     @Autowired
@@ -46,26 +49,28 @@ class AdminAuthControllerTest {
     @Test
     void login_returns200WithValidPassword() throws Exception {
         mockMvc.perform(post("/api/admin/auth/login")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"password\":\"admin\"}"))
+                        .content("{\"password\":\"TestAdminPassword1234\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").isNotEmpty());
+                .andExpect(header().exists("Set-Cookie"));
     }
 
     @Test
     void login_returns401WithWrongPassword() throws Exception {
         mockMvc.perform(post("/api/admin/auth/login")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"wrong\"}"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value("Invalid password"));
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void logout_returns200() throws Exception {
-        mockMvc.perform(post("/api/admin/auth/logout"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Logged out"));
+        mockMvc.perform(post("/api/admin/auth/logout")
+                        .with(csrf()))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -80,7 +85,7 @@ class AdminAuthControllerTest {
         given(gatheringService.listGatherings()).willReturn(List.of());
 
         mockMvc.perform(get("/api/gatherings")
-                        .header("X-Admin-Token", "test-token"))
+                        .cookie(new Cookie("admin_session", "test-token")))
                 .andExpect(status().isOk());
     }
 }
