@@ -1,6 +1,7 @@
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getGathering, getVoters } from '@/api/gatherings';
+import { getPublicBaseUrl } from '@/api/config';
 import { QRCodeSVG } from 'qrcode.react';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, Printer } from 'lucide-react';
@@ -8,7 +9,6 @@ import { ChevronLeft, Printer } from 'lucide-react';
 export function VoterCardsPage() {
   const { id } = useParams<{ id: string }>();
   const gatheringId = Number(id);
-  const baseUrl = window.location.origin;
 
   const { data: gathering, isLoading: loadingGathering } = useQuery({
     queryKey: ['gathering', gatheringId],
@@ -20,6 +20,12 @@ export function VoterCardsPage() {
     queryKey: ['voters', gatheringId],
     queryFn: () => getVoters(gatheringId),
     enabled: !!gatheringId,
+  });
+
+  const { data: baseUrl = window.location.origin } = useQuery({
+    queryKey: ['publicBaseUrl'],
+    queryFn: getPublicBaseUrl,
+    staleTime: Infinity,
   });
 
   if (loadingGathering || loadingVoters) {

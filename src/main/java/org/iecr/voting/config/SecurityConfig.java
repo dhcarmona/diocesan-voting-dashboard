@@ -14,7 +14,9 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.session.DisableEncodeUrlFilter;
 
 @Configuration
 @EnableWebSecurity
@@ -54,14 +56,21 @@ public class SecurityConfig {
                 .sessionFixation(fix -> fix.changeSessionId())
             )
             .authorizeHttpRequests(auth -> auth
+                // Static frontend assets and all SPA client-side routes must be public
+                // so the app can bootstrap and handle its own auth navigation.
+                // Security is enforced at the /api/** level.
                 .requestMatchers("/api/vote/**").permitAll()
+                .requestMatchers("/api/config").permitAll()
                 // Only the login endpoint is public; /check and /logout require a valid session
                 .requestMatchers("/api/admin/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/gatherings/*/projector").permitAll()
                 .requestMatchers("/ws/**").permitAll()
-                .anyRequest().authenticated()
+                .requestMatchers("/api/**").authenticated()
+                .anyRequest().permitAll()
             )
+            .addFilterBefore(new RequestLoggingFilter(), DisableEncodeUrlFilter.class)
             .addFilterBefore(new AdminSessionAuthFilter(), UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
             .addFilterBefore(new LocalhostOnlyFilter(), AuthorizationFilter.class)
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
